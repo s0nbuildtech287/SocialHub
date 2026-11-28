@@ -68,13 +68,13 @@ export default function FacebookAnalyticsTab({ onNavigate }) {
   }, []);
 
   const metrics = data?.metrics || {
-    views: 160,
-    viewsGrowth: '+100%',
-    engagement: 186,
-    engagementGrowth: '+100%',
-    followers: 4141,
-    followersGrowth: '+100%',
-    weeklyProgress: 19,
+    views: 0,
+    viewsGrowth: '0%',
+    engagement: 0,
+    engagementGrowth: '0%',
+    followers: 0,
+    followersGrowth: '0%',
+    weeklyProgress: 0,
     dateRange: '28 ngày qua'
   };
 
@@ -518,7 +518,11 @@ export default function FacebookAnalyticsTab({ onNavigate }) {
             <div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Độ đều đặn xuất bản</div>
               <div className="text-xs sm:text-sm font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                <span>Rất tích cực & đều đặn 🔥</span>
+                {postCounts.all === 0 ? (
+                  <span className="text-slate-400 font-medium">Chưa có bài xuất bản</span>
+                ) : (
+                  <span>Rất tích cực & đều đặn 🔥</span>
+                )}
               </div>
             </div>
           </div>

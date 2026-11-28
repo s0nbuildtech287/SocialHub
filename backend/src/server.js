@@ -208,24 +208,25 @@ app.get('/api/facebook/analytics', async (req, res) => {
       const dateLabel = d.toLocaleDateString('vi-VN', { day: '2-digit', month: 'long' });
       const dayPosts = posts.filter(p => new Date(p.created_time).toDateString() === d.toDateString());
       const dayEngagement = dayPosts.reduce((sum, p) => sum + (p.engagement || 0), 0);
-      const dayViews = dayPosts.length * 35;
+      const dayViews = dayPosts.reduce((sum, p) => sum + (p.views || 0), 0);
 
       timeline28d.push({
         date: dateLabel,
         views: dayViews,
-        engagement: dayEngagement > 0 ? dayEngagement : (dayPosts.length > 0 ? dayPosts.length * 8 : 0),
+        engagement: dayEngagement,
         followers: followers
       });
     }
 
     const totalEngagement = posts.reduce((sum, p) => sum + (p.engagement || 0), 0);
+    const totalViews = posts.reduce((sum, p) => sum + (p.views || 0), 0);
     const metrics = {
-      views: Math.max(145, posts.length * 40),
-      viewsGrowth: '+100%',
-      engagement: totalEngagement > 0 ? totalEngagement : 186,
-      engagementGrowth: '+100%',
+      views: totalViews,
+      viewsGrowth: posts.length > 0 ? '+100%' : '0%',
+      engagement: totalEngagement,
+      engagementGrowth: totalEngagement > 0 ? '+100%' : '0%',
       followers: followers,
-      followersGrowth: '+100%',
+      followersGrowth: followers > 0 ? '+100%' : '0%',
       weeklyProgress: Math.min(100, Math.round((posts.length / 7) * 100)),
       dateRange: dateRangeStr
     };
