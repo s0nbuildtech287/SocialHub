@@ -101,7 +101,9 @@ export const db = {
   },
   getActiveChannel: () => {
     const channels = initDefaultChannels();
-    return channels.find((c) => c.isActive) || channels[0];
+    return channels.find((c) => (!c.platform || c.platform === 'facebook') && c.isActive) 
+      || channels.find((c) => !c.platform || c.platform === 'facebook') 
+      || channels[0];
   },
   setActiveChannel: (channelId) => {
     const channels = initDefaultChannels();
@@ -135,7 +137,14 @@ export const db = {
   },
   addOrUpdateChannel: (channelData) => {
     const channels = initDefaultChannels();
-    const existingIdx = channels.findIndex((c) => c.id === channelData.id || (c.platform === channelData.platform && (c.pageId === channelData.pageId || c.channelId === channelData.channelId)));
+    const existingIdx = channels.findIndex((c) => {
+      if (c.id && channelData.id && c.id === channelData.id) return true;
+      if (c.platform === channelData.platform) {
+        if (channelData.pageId && c.pageId && c.pageId === channelData.pageId) return true;
+        if (channelData.channelId && c.channelId && c.channelId === channelData.channelId) return true;
+      }
+      return false;
+    });
     if (existingIdx >= 0) {
       channels[existingIdx] = { ...channels[existingIdx], ...channelData };
     } else {

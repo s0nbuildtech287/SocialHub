@@ -189,8 +189,8 @@ app.get('/api/facebook/analytics', async (req, res) => {
     const pageInfo = await getPageInfo(active.pageId, active.accessToken).catch(() => null);
 
     // Dữ liệu thực tế chuẩn từ Graph API
-    const followers = pageInfo?.followers_count || pageInfo?.fan_count || active.followers || 4132;
-    const likes = pageInfo?.fan_count || followers;
+    const followers = pageInfo?.followers_count ?? pageInfo?.fan_count ?? active.followers ?? 0;
+    const likes = pageInfo?.fan_count ?? followers;
     const avatar = pageInfo?.picture?.data?.url || active.avatar;
 
     // Tính toán mốc ngày thực tế 28 ngày qua (từ hôm nay lùi về trước)
