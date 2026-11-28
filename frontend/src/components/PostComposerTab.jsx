@@ -22,6 +22,7 @@ import {
   Film,
   Play,
   Volume2,
+  VolumeX,
   Heart
 } from 'lucide-react';
 import { applyWatermarkToImage } from '../utils/watermarkHelper';
@@ -60,6 +61,21 @@ export default function PostComposerTab({ prefill, status, onPostSuccess }) {
   const [videoFile, setVideoFile] = useState(null);
   const [videoPreview, setVideoPreview] = useState(prefill?.videoUrl || null);
   const [videoUrl, setVideoUrl] = useState(prefill?.videoUrl || '');
+  const [isMuted, setIsMuted] = useState(true);
+  const videoRef = React.useRef(null);
+
+  const toggleSound = () => {
+    if (videoRef.current) {
+      const nextMuted = !videoRef.current.muted;
+      videoRef.current.muted = nextMuted;
+      setIsMuted(nextMuted);
+      if (!nextMuted) {
+        videoRef.current.play().catch(() => {});
+      }
+    } else {
+      setIsMuted(prev => !prev);
+    }
+  };
 
   const [libraryMedia, setLibraryMedia] = useState([]);
   const [loadingMedia, setLoadingMedia] = useState(false);
@@ -789,14 +805,28 @@ export default function PostComposerTab({ prefill, status, onPostSuccess }) {
             <div className="relative w-full max-w-[340px] mx-auto rounded-[36px] overflow-hidden border-4 border-slate-800 bg-black aspect-[9/16] shadow-2xl flex flex-col justify-between">
               {/* Video background */}
               {videoPreview ? (
-                <video
-                  src={videoPreview}
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
+                <>
+                  <video
+                    ref={videoRef}
+                    src={videoPreview}
+                    autoPlay
+                    loop
+                    muted={isMuted}
+                    playsInline
+                    className="absolute inset-0 w-full h-full object-cover cursor-pointer"
+                    onClick={toggleSound}
+                  />
+                  {/* Floating sound hint when muted */}
+                  {isMuted && (
+                    <div 
+                      onClick={toggleSound}
+                      className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 px-3.5 py-1.5 rounded-full bg-black/75 backdrop-blur-md border border-white/20 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-xl cursor-pointer hover:bg-black/90 transition animate-pulse z-20 pointer-events-auto"
+                    >
+                      <VolumeX className="w-4 h-4 text-rose-400" />
+                      <span>🔊 Bấm để nghe tiếng</span>
+                    </div>
+                  )}
+                </>
               ) : (
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-500 text-xs gap-3 p-6 text-center bg-gradient-to-b from-slate-900 via-slate-950 to-black">
                   <div className="w-16 h-16 rounded-full bg-rose-500/10 border border-rose-500/30 flex items-center justify-center">
@@ -816,9 +846,24 @@ export default function PostComposerTab({ prefill, status, onPostSuccess }) {
                   <Film className="w-3.5 h-3.5 text-rose-400" />
                   <span>Thước phim</span>
                 </div>
-                <div className="w-8 h-8 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center border border-white/10">
-                  <Volume2 className="w-4 h-4 text-white" />
-                </div>
+                <button
+                  type="button"
+                  onClick={toggleSound}
+                  className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md flex items-center gap-1.5 border border-white/20 hover:bg-black/85 transition cursor-pointer text-white shadow-lg pointer-events-auto"
+                  title={isMuted ? "Bấm để bật âm thanh" : "Bấm để tắt âm thanh"}
+                >
+                  {isMuted ? (
+                    <>
+                      <VolumeX className="w-3.5 h-3.5 text-rose-400" />
+                      <span className="text-[10px] font-bold text-rose-300">Bật tiếng</span>
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+                      <span className="text-[10px] font-bold text-emerald-300">Đang bật tiếng</span>
+                    </>
+                  )}
+                </button>
               </div>
 
               {/* Reels Right Interaction Bar */}
