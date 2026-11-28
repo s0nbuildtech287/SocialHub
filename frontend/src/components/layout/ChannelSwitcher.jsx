@@ -11,7 +11,7 @@ export default function ChannelSwitcher({ status, onSwitchChannel, onNavigateSet
   const [open, setOpen] = useState(false);
   const activeChannel = status?.activeChannel;
   const channelData = status?.channelData;
-  const channels = status?.channels || [];
+  const channels = (status?.channels || []).filter((c) => !c.platform || c.platform === 'facebook');
   const isConnected = status?.isConnected;
 
   const avatar = activeChannel?.avatar || channelData?.picture?.data?.url;
