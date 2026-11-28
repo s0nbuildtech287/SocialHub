@@ -1,5 +1,6 @@
 import axios from 'axios';
 import fs from 'fs';
+import path from 'path';
 import FormData from 'form-data';
 
 const FB_GRAPH_URL = 'https://graph.facebook.com/v21.0';
@@ -263,6 +264,126 @@ export async function publishFacebookPost({
   return {
     success: true,
     postId,
+    shopeeComment: commentResult
+  };
+}
+
+// Đăng Thước phim (Facebook Reel 9:16) qua Meta Video Reels API (3 bước: start -> upload binary -> finish)
+export async function publishFacebookReel({
+  pageId,
+  pageToken,
+  videoPath,
+  videoUrl,
+  description,
+  shopeeLink,
+  shopeeCommentText
+}) {
+  if (!pageToken || !pageId) {
+    throw new Error('Thiếu Page ID hoặc Page Access Token để đăng Reel');
+  }
+
+  // Xác định file video thực tế trên ổ cứng
+  let actualFilePath = videoPath;
+  if (!actualFilePath && videoUrl) {
+    if (videoUrl.includes('/uploads/')) {
+      const filename = videoUrl.split('/uploads/')[1].split('?')[0];
+      const p1 = path.join(process.cwd(), 'uploads', filename);
+      const p2 = path.join(process.cwd(), 'data/uploads', filename);
+      if (fs.existsSync(p1)) {
+        actualFilePath = p1;
+      } else if (fs.existsSync(p2)) {
+        actualFilePath = p2;
+      }
+    } else if (videoUrl.startsWith('http')) {
+      // Tải tạm file video về uploads
+      const tempName = `temp_reel_${Date.now()}.mp4`;
+      const tempPath = path.join(process.cwd(), 'uploads', tempName);
+      const resp = await axios.get(videoUrl, { responseType: 'stream' });
+      const writer = fs.createWriteStream(tempPath);
+      resp.data.pipe(writer);
+      await new Promise((resolve, reject) => {
+        writer.on('finish', resolve);
+        writer.on('error', reject);
+      });
+      actualFilePath = tempPath;
+    }
+  }
+
+  if (!actualFilePath || !fs.existsSync(actualFilePath)) {
+    throw new Error('Không tìm thấy file video MP4 trên hệ thống để tải lên Facebook Reel');
+  }
+
+  const fileStats = fs.statSync(actualFilePath);
+  const fileSize = fileStats.size;
+
+  if (fileSize === 0) {
+    throw new Error('File video có dung lượng 0 byte');
+  }
+
+  console.log(`[Reels API] Khởi tạo upload Reel lên Page ${pageId}, dung lượng: ${(fileSize / (1024 * 1024)).toFixed(2)} MB`);
+
+  // BƯỚC 1: Khởi tạo phiên upload Reel (upload_phase = start)
+  const initRes = await axios.post(`${FB_GRAPH_URL}/${pageId}/video_reels`, {
+    upload_phase: 'start',
+    access_token: pageToken
+  });
+
+  const { video_id: videoId, upload_url: uploadUrl } = initRes.data;
+  if (!videoId || !uploadUrl) {
+    throw new Error('Meta Graph API không trả về video_id hoặc upload_url cho Reel');
+  }
+  console.log(`[Reels API] Đã lấy video_id: ${videoId}`);
+
+  // BƯỚC 2: Tải lên luồng binary video tới rupload.facebook.com
+  const videoBuffer = fs.readFileSync(actualFilePath);
+  await axios.post(uploadUrl, videoBuffer, {
+    headers: {
+      'Authorization': `OAuth ${pageToken}`,
+      'offset': '0',
+      'file_size': fileSize.toString(),
+      'Content-Type': 'application/octet-stream'
+    },
+    maxBodyLength: Infinity,
+    maxContentLength: Infinity
+  });
+  console.log(`[Reels API] Đã truyền dữ liệu binary hoàn tất`);
+
+  // BƯỚC 3: Kết thúc phiên upload và xuất bản Reel (upload_phase = finish)
+  await axios.post(`${FB_GRAPH_URL}/${pageId}/video_reels`, {
+    upload_phase: 'finish',
+    access_token: pageToken,
+    video_id: videoId,
+    video_state: 'PUBLISHED',
+    description: description || ''
+  });
+  console.log(`[Reels API] Đã xuất bản Reel ${videoId} thành công!`);
+
+  // BƯỚC 4: Tự động thả First Comment (Ghim link Shopee/Affiliate) nếu có
+  let commentResult = null;
+  if (shopeeLink && videoId) {
+    try {
+      const commentContent = shopeeCommentText
+        ? `${shopeeCommentText}\n👉 ${shopeeLink}`
+        : `🛒 Link sản phẩm được giới thiệu trong Reel đây nhé:\n👉 ${shopeeLink}`;
+
+      // Chờ 3 giây để Meta ghi nhận node video sẵn sàng nhận bình luận
+      await new Promise(r => setTimeout(r, 3000));
+      const commentRes = await axios.post(`${FB_GRAPH_URL}/${videoId}/comments`, {
+        message: commentContent,
+        access_token: pageToken
+      });
+      commentResult = commentRes.data;
+      console.log(`[Reels API] Đã ghim First Comment link Affiliate:`, commentResult);
+    } catch (cErr) {
+      console.warn('Lưu ý: Không thể ghim comment ngay cho Reel (Meta đang xử lý encode video):', cErr.response?.data || cErr.message);
+    }
+  }
+
+  return {
+    success: true,
+    videoId,
+    postId: videoId,
+    permalink: `https://www.facebook.com/reel/${videoId}`,
     shopeeComment: commentResult
   };
 }

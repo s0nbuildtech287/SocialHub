@@ -18,7 +18,11 @@ import {
   Check,
   ShieldCheck,
   Sparkles,
-  Copy
+  Copy,
+  Film,
+  Play,
+  Volume2,
+  Heart
 } from 'lucide-react';
 import { applyWatermarkToImage } from '../utils/watermarkHelper';
 
@@ -45,11 +49,18 @@ Yêu cầu về văn phong:
 - Ngắn gọn, súc tích, không viết văn mẫu dài dòng triết lý. Trọng tâm là sự hài hước và tính lan truyền (viral).`;
 
 export default function PostComposerTab({ prefill, status, onPostSuccess }) {
+  const [postMode, setPostMode] = useState(prefill?.videoUrl ? 'reel' : 'feed'); // 'feed' | 'reel'
   const [caption, setCaption] = useState(prefill?.caption ? `${prefill.caption}\n\n${prefill.hashtags || ''}` : '');
   const [photoType, setPhotoType] = useState('upload'); // 'upload' | 'url' | 'library'
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
   const [photoUrl, setPhotoUrl] = useState('');
+  
+  // Reels Video States
+  const [videoFile, setVideoFile] = useState(null);
+  const [videoPreview, setVideoPreview] = useState(prefill?.videoUrl || null);
+  const [videoUrl, setVideoUrl] = useState(prefill?.videoUrl || '');
+
   const [libraryMedia, setLibraryMedia] = useState([]);
   const [loadingMedia, setLoadingMedia] = useState(false);
 
@@ -64,8 +75,13 @@ export default function PostComposerTab({ prefill, status, onPostSuccess }) {
   const [showPromptModal, setShowPromptModal] = useState(false);
   const [promptCopied, setPromptCopied] = useState(false);
 
-  // Nhận dữ liệu prefill (từ Ý tưởng AI hoặc từ Thư viện Media)
+  // Nhận dữ liệu prefill (từ Ý tưởng AI, Xưởng Video Shorts hoặc từ Thư viện Media)
   useEffect(() => {
+    if (prefill?.videoUrl) {
+      setPostMode('reel');
+      setVideoUrl(prefill.videoUrl);
+      setVideoPreview(prefill.videoUrl);
+    }
     if (prefill?.photoUrl) {
       setPhotoType('url');
       setPhotoUrl(prefill.photoUrl);
@@ -133,9 +149,15 @@ export default function PostComposerTab({ prefill, status, onPostSuccess }) {
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (file) {
-      setPhotoFile(file);
-      setPhotoPreview(URL.createObjectURL(file));
-      setPhotoUrl('');
+      if (postMode === 'reel') {
+        setVideoFile(file);
+        setVideoPreview(URL.createObjectURL(file));
+        setVideoUrl('');
+      } else {
+        setPhotoFile(file);
+        setPhotoPreview(URL.createObjectURL(file));
+        setPhotoUrl('');
+      }
     }
   };
 
@@ -182,9 +204,16 @@ export default function PostComposerTab({ prefill, status, onPostSuccess }) {
   }, [photoPreview, enableWatermark, watermarkPos, currentTargetChannel?.name]);
 
   const handlePublish = async () => {
-    if (!caption.trim() && !photoFile && !photoUrl && !watermarkedBlob) {
-      setErrorMsg('Vui lòng nhập nội dung bài viết hoặc chọn ảnh!');
-      return;
+    if (postMode === 'reel') {
+      if (!videoFile && !videoUrl) {
+        setErrorMsg('Vui lòng chọn hoặc tải lên file video MP4 để đăng Thước phim Reel!');
+        return;
+      }
+    } else {
+      if (!caption.trim() && !photoFile && !photoUrl && !watermarkedBlob) {
+        setErrorMsg('Vui lòng nhập nội dung bài viết hoặc chọn ảnh!');
+        return;
+      }
     }
 
     setLoading(true);
@@ -195,15 +224,24 @@ export default function PostComposerTab({ prefill, status, onPostSuccess }) {
       const formData = new FormData();
       formData.append('channelId', currentTargetChannel?.id || '');
       formData.append('message', caption);
+      formData.append('postType', postMode);
 
-      // Nếu đã đóng dấu watermark thành công -> gửi file ảnh có watermark
-      if (enableWatermark && watermarkedBlob) {
-        const watermarkedFile = new File([watermarkedBlob], 'post_watermarked.jpg', { type: 'image/jpeg' });
-        formData.append('photo', watermarkedFile);
-      } else if (photoFile) {
-        formData.append('photo', photoFile);
-      } else if (photoUrl) {
-        formData.append('photoUrl', photoUrl);
+      if (postMode === 'reel') {
+        if (videoFile) {
+          formData.append('video', videoFile);
+        } else if (videoUrl) {
+          formData.append('videoUrl', videoUrl);
+        }
+      } else {
+        // Nếu đã đóng dấu watermark thành công -> gửi file ảnh có watermark
+        if (enableWatermark && watermarkedBlob) {
+          const watermarkedFile = new File([watermarkedBlob], 'post_watermarked.jpg', { type: 'image/jpeg' });
+          formData.append('photo', watermarkedFile);
+        } else if (photoFile) {
+          formData.append('photo', photoFile);
+        } else if (photoUrl) {
+          formData.append('photoUrl', photoUrl);
+        }
       }
 
       if (enableShopee && shopeeLink.trim()) {
@@ -219,12 +257,12 @@ export default function PostComposerTab({ prefill, status, onPostSuccess }) {
         }
         formData.append('scheduledTime', scheduleTime);
         await axios.post('/api/posts/schedule', formData);
-        setSuccessMsg(`🎉 Đã lên lịch đăng bài thành công cho kênh ${currentTargetChannel?.name}!`);
+        setSuccessMsg(`🎉 Đã lên lịch đăng ${postMode === 'reel' ? 'Thước phim Reel' : 'bài viết'} thành công cho kênh ${currentTargetChannel?.name}!`);
       } else {
         await axios.post('/api/posts/publish', formData);
-        setSuccessMsg(`🎉 Đã đăng bài thành công lên kênh ${currentTargetChannel?.name}!`);
+        setSuccessMsg(`🎉 Đã đăng ${postMode === 'reel' ? 'Thước phim Reel' : 'bài viết'} thành công lên kênh ${currentTargetChannel?.name}!`);
         if (enableShopee && shopeeLink.trim()) {
-          setSuccessMsg(`🎉 Đã đăng bài và tự động ghim bình luận Shopee lên ${currentTargetChannel?.name}!`);
+          setSuccessMsg(`🎉 Đã đăng ${postMode === 'reel' ? 'Reel' : 'bài viết'} và tự động ghim bình luận Shopee lên ${currentTargetChannel?.name}!`);
         }
       }
 
@@ -284,17 +322,46 @@ export default function PostComposerTab({ prefill, status, onPostSuccess }) {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
               <div>
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  ✍️ Soạn thảo bài viết
+                  ✍️ Soạn thảo bài viết & Thước phim
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Xuất bản bài viết trực tiếp hoặc lên lịch tự động cho kênh đang chọn</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Xuất bản bài viết thường hoặc Thước phim Reels trực tiếp cho Fanpage</p>
               </div>
+            </div>
+
+            {/* BỘ CHỌN ĐỊNH DẠNG: BÀI VIẾT BẢNG TIN vs THƯỚC PHIM REELS */}
+            <div className="flex p-1.5 bg-slate-100 dark:bg-slate-950/90 rounded-2xl border border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setPostMode('feed')}
+                className={`flex-1 py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition ${
+                  postMode === 'feed'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm border border-slate-200 dark:border-slate-700'
+                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                }`}
+              >
+                <Layers className="w-4 h-4 text-amber-500" />
+                <span>📝 Bài viết Bảng tin (Feed Post)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPostMode('reel')}
+                className={`flex-1 py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition ${
+                  postMode === 'reel'
+                    ? 'bg-gradient-to-r from-pink-500 to-rose-600 text-white shadow-md shadow-pink-500/20'
+                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                }`}
+              >
+                <Film className="w-4 h-4" />
+                <span>🎬 Thước phim (Facebook Reels 9:16)</span>
+                <span className="px-1.5 py-0.5 rounded-full text-[9px] bg-white/20 font-black tracking-wider uppercase">Hot</span>
+              </button>
             </div>
 
             {/* Caption Input */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                  <span>Nội dung Caption</span>
+                  <span>{postMode === 'reel' ? 'Mô tả Thước phim Reel' : 'Nội dung Caption'}</span>
                   <span className="text-slate-500 font-normal">({caption.length} ký tự)</span>
                 </label>
 
@@ -310,10 +377,10 @@ export default function PostComposerTab({ prefill, status, onPostSuccess }) {
               </div>
 
               <textarea
-                rows={5}
+                rows={postMode === 'reel' ? 4 : 5}
                 value={caption}
                 onChange={(e) => setCaption(e.target.value)}
-                placeholder="Nhập nội dung bài viết..."
+                placeholder={postMode === 'reel' ? "Nhập mô tả cho Thước phim Facebook Reels (kèm hashtag #reels #viral #shorts)..." : "Nhập nội dung bài viết..."}
                 className="w-full bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-700/80 rounded-2xl p-4 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-amber-500 transition leading-relaxed"
               />
               {/* Emoji quick insert */}
@@ -332,198 +399,290 @@ export default function PostComposerTab({ prefill, status, onPostSuccess }) {
               </div>
             </div>
 
-            {/* Media Upload */}
-            <div className="space-y-3 pt-2">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Hình ảnh đính kèm
-              </label>
+            {/* Media Upload: Tùy theo Chế độ Post thường hay Reel */}
+            {postMode === 'reel' ? (
+              /* REELS VIDEO UPLOAD */
+              <div className="space-y-3 pt-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <Film className="w-4 h-4 text-rose-500" />
+                    <span>File Video Thước phim (Facebook Reels)</span>
+                    <span className="text-rose-500">*</span>
+                  </label>
+                  <span className="text-[11px] text-slate-400">Tỉ lệ dọc 9:16, MP4 / MOV</span>
+                </div>
 
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPhotoType('upload')}
-                  className={`flex-1 py-2 text-xs font-semibold rounded-xl border transition ${
-                    photoType === 'upload'
-                      ? 'bg-amber-500/15 border-amber-500/50 text-amber-800 dark:text-amber-300 font-bold'
-                      : 'bg-slate-100 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  Tải ảnh từ máy
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPhotoType('url')}
-                  className={`flex-1 py-2 text-xs font-semibold rounded-xl border transition ${
-                    photoType === 'url'
-                      ? 'bg-amber-500/15 border-amber-500/50 text-amber-800 dark:text-amber-300 font-bold'
-                      : 'bg-slate-100 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  Dán URL ảnh
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPhotoType('library')}
-                  className={`flex-1 py-2 text-xs font-semibold rounded-xl border transition flex items-center justify-center gap-1.5 ${
-                    photoType === 'library'
-                      ? 'bg-amber-500/15 border-amber-500/50 text-amber-800 dark:text-amber-300 font-bold'
-                      : 'bg-slate-100 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  <Images className="w-3.5 h-3.5" />
-                  <span>Kho Meme</span>
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPhotoType('upload')}
+                    className={`flex-1 py-2 text-xs font-semibold rounded-xl border transition ${
+                      photoType === 'upload'
+                        ? 'bg-rose-500/15 border-rose-500/50 text-rose-600 dark:text-rose-300 font-bold'
+                        : 'bg-slate-100 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    Tải video từ máy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPhotoType('url')}
+                    className={`flex-1 py-2 text-xs font-semibold rounded-xl border transition ${
+                      photoType === 'url'
+                        ? 'bg-rose-500/15 border-rose-500/50 text-rose-600 dark:text-rose-300 font-bold'
+                        : 'bg-slate-100 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    Dán URL video MP4
+                  </button>
+                </div>
+
+                {photoType === 'upload' && (
+                  <label className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-rose-500/60 rounded-2xl cursor-pointer bg-slate-50 dark:bg-slate-950/40 transition">
+                    <Upload className="w-8 h-8 text-rose-400 mb-2" />
+                    <span className="text-xs text-slate-700 dark:text-slate-300 font-semibold">
+                      {videoFile ? `Đã chọn: ${videoFile.name}` : 'Bấm để chọn file video MP4 hoặc kéo thả vào đây'}
+                    </span>
+                    <span className="text-[11px] text-slate-500 mt-1">Hỗ trợ MP4, MOV, WEBM (Khuyên dùng tỉ lệ dọc 9:16, dưới 60s)</span>
+                    <input type="file" accept="video/mp4,video/quicktime,video/webm" onChange={handleFileChange} className="hidden" />
+                  </label>
+                )}
+
+                {photoType === 'url' && (
+                  <input
+                    type="text"
+                    value={videoUrl}
+                    onChange={(e) => {
+                      setVideoUrl(e.target.value);
+                      setVideoPreview(e.target.value);
+                      setVideoFile(null);
+                    }}
+                    placeholder="/uploads/... hoặc link trực tiếp video .mp4"
+                    className="w-full bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-700/80 rounded-xl px-4 py-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-rose-500"
+                  />
+                )}
+
+                {videoPreview && (
+                  <div className="p-3 rounded-2xl bg-slate-900 border border-rose-500/30 flex items-center gap-3">
+                    <div className="w-12 h-16 rounded-lg bg-black overflow-hidden shrink-0 flex items-center justify-center border border-slate-700">
+                      <video src={videoPreview} className="w-full h-full object-cover" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-bold text-white truncate">
+                        {videoFile ? videoFile.name : videoUrl}
+                      </p>
+                      <span className="text-[11px] text-emerald-400 flex items-center gap-1 font-semibold">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Sẵn sàng đăng Facebook Reel
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVideoFile(null);
+                        setVideoPreview(null);
+                        setVideoUrl('');
+                      }}
+                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
               </div>
-
-              {photoType === 'upload' && (
-                <label className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-amber-500/60 rounded-2xl cursor-pointer bg-slate-50 dark:bg-slate-950/40 transition">
-                  <Upload className="w-8 h-8 text-slate-400 mb-2" />
-                  <span className="text-xs text-slate-700 dark:text-slate-300 font-semibold">Bấm để chọn file ảnh hoặc kéo thả vào đây</span>
-                  <span className="text-[11px] text-slate-500 mt-1">Hỗ trợ JPG, PNG, WEBP, GIF</span>
-                  <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
+            ) : (
+              /* FEED POST IMAGE UPLOAD */
+              <div className="space-y-3 pt-2">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Hình ảnh đính kèm
                 </label>
-              )}
 
-              {photoType === 'url' && (
-                <input
-                  type="text"
-                  value={photoUrl}
-                  onChange={(e) => {
-                    setPhotoUrl(e.target.value);
-                    setPhotoPreview(e.target.value);
-                    setPhotoFile(null);
-                  }}
-                  placeholder="https://example.com/image.jpg hoặc link Google Drive"
-                  className="w-full bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-700/80 rounded-xl px-4 py-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-amber-500"
-                />
-              )}
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPhotoType('upload')}
+                    className={`flex-1 py-2 text-xs font-semibold rounded-xl border transition ${
+                      photoType === 'upload'
+                        ? 'bg-amber-500/15 border-amber-500/50 text-amber-800 dark:text-amber-300 font-bold'
+                        : 'bg-slate-100 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    Tải ảnh từ máy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPhotoType('url')}
+                    className={`flex-1 py-2 text-xs font-semibold rounded-xl border transition ${
+                      photoType === 'url'
+                        ? 'bg-amber-500/15 border-amber-500/50 text-amber-800 dark:text-amber-300 font-bold'
+                        : 'bg-slate-100 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    Dán URL ảnh
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPhotoType('library')}
+                    className={`flex-1 py-2 text-xs font-semibold rounded-xl border transition flex items-center justify-center gap-1.5 ${
+                      photoType === 'library'
+                        ? 'bg-amber-500/15 border-amber-500/50 text-amber-800 dark:text-amber-300 font-bold'
+                        : 'bg-slate-100 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    <Images className="w-3.5 h-3.5" />
+                    <span>Kho Meme</span>
+                  </button>
+                </div>
 
-              {photoType === 'library' && (
-                <div className="space-y-2">
-                  {loadingMedia ? (
-                    <div className="grid grid-cols-3 gap-2">
-                      {[1, 2, 3].map((n) => (
-                        <div key={n} className="h-20 rounded-xl bg-slate-200 dark:bg-slate-800 animate-pulse" />
-                      ))}
+                {photoType === 'upload' && (
+                  <label className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-amber-500/60 rounded-2xl cursor-pointer bg-slate-50 dark:bg-slate-950/40 transition">
+                    <Upload className="w-8 h-8 text-slate-400 mb-2" />
+                    <span className="text-xs text-slate-700 dark:text-slate-300 font-semibold">Bấm để chọn file ảnh hoặc kéo thả vào đây</span>
+                    <span className="text-[11px] text-slate-500 mt-1">Hỗ trợ JPG, PNG, WEBP, GIF</span>
+                    <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
+                  </label>
+                )}
+
+                {photoType === 'url' && (
+                  <input
+                    type="text"
+                    value={photoUrl}
+                    onChange={(e) => {
+                      setPhotoUrl(e.target.value);
+                      setPhotoPreview(e.target.value);
+                      setPhotoFile(null);
+                    }}
+                    placeholder="https://example.com/image.jpg hoặc link Google Drive"
+                    className="w-full bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-700/80 rounded-xl px-4 py-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-amber-500"
+                  />
+                )}
+
+                {photoType === 'library' && (
+                  <div className="space-y-2">
+                    {loadingMedia ? (
+                      <div className="grid grid-cols-3 gap-2">
+                        {[1, 2, 3].map((n) => (
+                          <div key={n} className="h-20 rounded-xl bg-slate-200 dark:bg-slate-800 animate-pulse" />
+                        ))}
+                      </div>
+                    ) : libraryMedia.length === 0 ? (
+                      <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500">
+                        Chưa có meme nào trong Thư viện. Hãy vào mục Thư viện Media để tải lên.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 max-h-56 overflow-y-auto p-1">
+                        {libraryMedia.map((m) => {
+                          const isSelected = photoUrl === m.url || photoPreview === m.url;
+                          return (
+                            <div
+                              key={m.id}
+                              onClick={() => {
+                                setPhotoUrl(m.url);
+                                setPhotoPreview(m.url);
+                                setPhotoFile(null);
+                              }}
+                              className={`relative aspect-square rounded-xl overflow-hidden cursor-pointer border-2 transition group ${
+                                isSelected
+                                  ? 'border-amber-500 ring-2 ring-amber-500/30'
+                                  : 'border-slate-200 dark:border-slate-800 hover:border-amber-500/50'
+                              }`}
+                            >
+                              <img
+                                src={m.url}
+                                alt={m.title}
+                                className="w-full h-full object-cover group-hover:scale-105 transition"
+                              />
+                              {isSelected && (
+                                <div className="absolute top-1 right-1 w-5 h-5 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center shadow-md">
+                                  <Check className="w-3.5 h-3.5 stroke-[3]" />
+                                </div>
+                              )}
+                              <div className="absolute inset-x-0 bottom-0 p-1 bg-black/60 backdrop-blur-xs text-[9px] text-white truncate font-medium">
+                                {m.title}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Watermark Branding Card - Tự động hiện khi có ảnh */}
+                {photoPreview && (
+                  <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-500/10 via-slate-900/40 to-slate-950 border border-amber-500/30 space-y-3 animate-fadeIn">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-500 flex items-center justify-center">
+                          <ShieldCheck className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
+                            <span>Đóng dấu thương hiệu</span>
+                            <span className="text-[10px] px-1.5 py-0.5 bg-amber-500/20 text-amber-600 dark:text-amber-400 rounded-md font-semibold">Watermark</span>
+                          </h4>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                            In Logo "{currentTargetChannel?.name || 'Góc Tăng Ca'}" bảo vệ bản quyền như các page lớn
+                          </p>
+                        </div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={enableWatermark}
+                        onChange={(e) => setEnableWatermark(e.target.checked)}
+                        className="w-4 h-4 rounded text-amber-500 cursor-pointer accent-amber-500"
+                      />
                     </div>
-                  ) : libraryMedia.length === 0 ? (
-                    <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500">
-                      Chưa có meme nào trong Thư viện. Hãy vào mục Thư viện Media để tải lên.
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 max-h-56 overflow-y-auto p-1">
-                      {libraryMedia.map((m) => {
-                        const isSelected = photoUrl === m.url || photoPreview === m.url;
-                        return (
-                          <div
-                            key={m.id}
-                            onClick={() => {
-                              setPhotoUrl(m.url);
-                              setPhotoPreview(m.url);
-                              setPhotoFile(null);
-                            }}
-                            className={`relative aspect-square rounded-xl overflow-hidden cursor-pointer border-2 transition group ${
-                              isSelected
-                                ? 'border-amber-500 ring-2 ring-amber-500/30'
-                                : 'border-slate-200 dark:border-slate-800 hover:border-amber-500/50'
+
+                    {enableWatermark && (
+                      <div className="space-y-2.5 pt-2 border-t border-slate-200/50 dark:border-slate-800/80">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-[11px] text-slate-600 dark:text-slate-400 font-medium">Chọn vị trí & kiểu logo:</span>
+                          {isWatermarking && (
+                            <span className="text-[10px] text-amber-500 animate-pulse font-medium">⚡ Đang kết xuất...</span>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setWatermarkPos('bottom-right')}
+                            className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition text-center ${
+                              watermarkPos === 'bottom-right'
+                                ? 'bg-amber-500 text-slate-950 border-amber-500 font-bold shadow-sm'
+                                : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/40'
                             }`}
                           >
-                            <img
-                              src={m.url}
-                              alt={m.title}
-                              className="w-full h-full object-cover group-hover:scale-105 transition"
-                            />
-                            {isSelected && (
-                              <div className="absolute top-1 right-1 w-5 h-5 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center shadow-md">
-                                <Check className="w-3.5 h-3.5 stroke-[3]" />
-                              </div>
-                            )}
-                            <div className="absolute inset-x-0 bottom-0 p-1 bg-black/60 backdrop-blur-xs text-[9px] text-white truncate font-medium">
-                              {m.title}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Watermark Branding Card - Tự động hiện khi có ảnh */}
-              {photoPreview && (
-                <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-500/10 via-slate-900/40 to-slate-950 border border-amber-500/30 space-y-3 animate-fadeIn">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-500 flex items-center justify-center">
-                        <ShieldCheck className="w-4 h-4" />
+                            ↘ Góc dưới phải
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setWatermarkPos('top-right')}
+                            className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition text-center ${
+                              watermarkPos === 'top-right'
+                                ? 'bg-amber-500 text-slate-950 border-amber-500 font-bold shadow-sm'
+                                : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/40'
+                            }`}
+                          >
+                            ↗ Góc trên phải
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setWatermarkPos('bottom-bar')}
+                            className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition text-center ${
+                              watermarkPos === 'bottom-bar'
+                                ? 'bg-amber-500 text-slate-950 border-amber-500 font-bold shadow-sm'
+                                : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/40'
+                            }`}
+                          >
+                            ▬ Dải băng tin tức
+                          </button>
+                        </div>
                       </div>
-                      <div>
-                        <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-                          <span>Đóng dấu thương hiệu</span>
-                          <span className="text-[10px] px-1.5 py-0.5 bg-amber-500/20 text-amber-600 dark:text-amber-400 rounded-md font-semibold">Watermark</span>
-                        </h4>
-                        <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                          In Logo "{currentTargetChannel?.name || 'Góc Tăng Ca'}" bảo vệ bản quyền như các page lớn
-                        </p>
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={enableWatermark}
-                      onChange={(e) => setEnableWatermark(e.target.checked)}
-                      className="w-4 h-4 rounded text-amber-500 cursor-pointer accent-amber-500"
-                    />
+                    )}
                   </div>
-
-                  {enableWatermark && (
-                    <div className="space-y-2.5 pt-2 border-t border-slate-200/50 dark:border-slate-800/80">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-[11px] text-slate-600 dark:text-slate-400 font-medium">Chọn vị trí & kiểu logo:</span>
-                        {isWatermarking && (
-                          <span className="text-[10px] text-amber-500 animate-pulse font-medium">⚡ Đang kết xuất...</span>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setWatermarkPos('bottom-right')}
-                          className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition text-center ${
-                            watermarkPos === 'bottom-right'
-                              ? 'bg-amber-500 text-slate-950 border-amber-500 font-bold shadow-sm'
-                              : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/40'
-                          }`}
-                        >
-                          ↘ Góc dưới phải
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setWatermarkPos('top-right')}
-                          className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition text-center ${
-                            watermarkPos === 'top-right'
-                              ? 'bg-amber-500 text-slate-950 border-amber-500 font-bold shadow-sm'
-                              : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/40'
-                          }`}
-                        >
-                          ↗ Góc trên phải
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setWatermarkPos('bottom-bar')}
-                          className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition text-center ${
-                            watermarkPos === 'bottom-bar'
-                              ? 'bg-amber-500 text-slate-950 border-amber-500 font-bold shadow-sm'
-                              : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/40'
-                          }`}
-                        >
-                          ▬ Dải băng tin tức
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            )}
 
             {/* Multi-Platform Affiliate Box */}
             <div className="p-5 rounded-2xl bg-gradient-to-br from-orange-500/10 via-pink-500/5 to-transparent border border-orange-500/30 space-y-4">
@@ -601,14 +760,18 @@ export default function PostComposerTab({ prefill, status, onPostSuccess }) {
             <button
               onClick={handlePublish}
               disabled={loading}
-              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 hover:opacity-95 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-xl shadow-amber-500/20 transition disabled:opacity-50 scale-100 hover:scale-[1.01]"
+              className={`w-full py-3.5 rounded-2xl ${
+                postMode === 'reel'
+                  ? 'bg-gradient-to-r from-pink-500 via-rose-500 to-rose-600 shadow-rose-500/25 text-white'
+                  : 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 shadow-amber-500/20 text-slate-950'
+              } hover:opacity-95 font-extrabold text-sm flex items-center justify-center gap-2 shadow-xl transition disabled:opacity-50 scale-100 hover:scale-[1.01]`}
             >
               <Send className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               {loading
                 ? 'Đang xử lý...'
                 : isScheduled
-                ? `Lên lịch đăng bài (${currentTargetChannel?.name})`
-                : `Đăng ngay lên ${currentTargetChannel?.name}`}
+                ? `Lên lịch đăng ${postMode === 'reel' ? 'Thước phim Reel' : 'bài viết'} (${currentTargetChannel?.name})`
+                : `Đăng ${postMode === 'reel' ? 'Reel ngay' : 'bài ngay'} lên ${currentTargetChannel?.name}`}
             </button>
 
           </div>
@@ -618,121 +781,217 @@ export default function PostComposerTab({ prefill, status, onPostSuccess }) {
         <div className="lg:col-span-5 space-y-4">
           <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             <Eye className="w-4 h-4 text-sky-500" />
-            <span>Xem trước giao diện ({currentTargetChannel?.name})</span>
+            <span>Xem trước giao diện ({currentTargetChannel?.name}) · {postMode === 'reel' ? '🎬 Facebook Reel' : '📝 Bài viết Bảng tin'}</span>
           </div>
 
-          {/* Facebook Post Card Mockup */}
-          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xl">
-            {/* Post Header */}
-            <div className="p-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/60">
-              <div className="flex items-center gap-3">
-                {currentTargetChannel?.avatar ? (
-                  <img
-                    src={currentTargetChannel.avatar}
-                    alt="Avatar"
-                    className="w-10 h-10 rounded-full border border-amber-500 object-cover"
-                  />
-                ) : (
-                  <div className="w-10 h-10 rounded-full bg-amber-500 flex items-center justify-center font-bold text-slate-950">
-                    {currentTargetChannel?.name?.slice(0, 2).toUpperCase() || 'CH'}
-                  </div>
-                )}
-                <div>
-                  <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100 leading-tight">
-                    {currentTargetChannel?.name || 'Tên Kênh'}
-                  </h4>
-                  <div className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
-                    <span>Vừa xong</span>
-                    <span>·</span>
-                    <span>🌐</span>
-                  </div>
-                </div>
-              </div>
-              <span className="text-slate-400 text-lg">···</span>
-            </div>
-
-            {/* Post Content */}
-            <div className="p-4 space-y-3">
-              <p className="text-sm text-slate-800 dark:text-slate-100 whitespace-pre-line leading-relaxed font-normal">
-                {caption || 'Nội dung bài viết sẽ hiển thị tại đây...'}
-              </p>
-            </div>
-
-            {/* Post Image */}
-            {photoPreview ? (
-              <div className="relative w-full bg-black flex items-center justify-center max-h-96 overflow-hidden group">
-                <img 
-                  src={enableWatermark && watermarkedPreview ? watermarkedPreview : photoPreview} 
-                  alt="Preview" 
-                  className="w-full object-cover transition duration-300" 
+          {postMode === 'reel' ? (
+            /* FACEBOOK REELS SMARTPHONE MOCKUP */
+            <div className="relative w-full max-w-[340px] mx-auto rounded-[36px] overflow-hidden border-4 border-slate-800 bg-black aspect-[9/16] shadow-2xl flex flex-col justify-between">
+              {/* Video background */}
+              {videoPreview ? (
+                <video
+                  src={videoPreview}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  className="absolute inset-0 w-full h-full object-cover"
                 />
-                {enableWatermark && (
-                  <div className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-slate-950/85 backdrop-blur-md border border-amber-500/40 text-[10px] font-bold text-amber-400 flex items-center gap-1 shadow-lg pointer-events-none">
-                    <ShieldCheck className="w-3 h-3 text-amber-400" />
-                    <span>Watermark {currentTargetChannel?.name || 'Góc Tăng Ca'}</span>
+              ) : (
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-500 text-xs gap-3 p-6 text-center bg-gradient-to-b from-slate-900 via-slate-950 to-black">
+                  <div className="w-16 h-16 rounded-full bg-rose-500/10 border border-rose-500/30 flex items-center justify-center">
+                    <Film className="w-8 h-8 text-rose-500" />
+                  </div>
+                  <span className="font-bold text-white text-sm">Chưa có video Reel</span>
+                  <span className="text-[11px] text-slate-400">Tải lên video MP4 hoặc chọn từ Xưởng Video để xem trước tại đây</span>
+                </div>
+              )}
+
+              {/* Gradient Vignette Overlay */}
+              <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-black/85 pointer-events-none" />
+
+              {/* Reels Top Navigation */}
+              <div className="relative z-10 p-4 pt-5 flex items-center justify-between text-white text-xs font-bold">
+                <div className="flex items-center gap-1.5 bg-black/40 backdrop-blur-md px-3 py-1 rounded-full border border-white/10">
+                  <Film className="w-3.5 h-3.5 text-rose-400" />
+                  <span>Thước phim</span>
+                </div>
+                <div className="w-8 h-8 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center border border-white/10">
+                  <Volume2 className="w-4 h-4 text-white" />
+                </div>
+              </div>
+
+              {/* Reels Right Interaction Bar */}
+              <div className="relative z-10 self-end p-3.5 flex flex-col items-center gap-4 text-white">
+                <div className="flex flex-col items-center gap-1">
+                  <div className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center border border-white/10 shadow-lg">
+                    <Heart className="w-5 h-5 text-rose-500 fill-rose-500" />
+                  </div>
+                  <span className="text-[10px] font-bold text-white drop-shadow">1.2K</span>
+                </div>
+                <div className="flex flex-col items-center gap-1">
+                  <div className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center border border-white/10 shadow-lg">
+                    <MessageCircle className="w-5 h-5 text-white" />
+                  </div>
+                  <span className="text-[10px] font-bold text-white drop-shadow">68</span>
+                </div>
+                <div className="flex flex-col items-center gap-1">
+                  <div className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center border border-white/10 shadow-lg">
+                    <Share2 className="w-5 h-5 text-white" />
+                  </div>
+                  <span className="text-[10px] font-bold text-white drop-shadow">Chia sẻ</span>
+                </div>
+              </div>
+
+              {/* Reels Bottom Caption & Page Info */}
+              <div className="relative z-10 p-4 space-y-2.5 text-white">
+                <div className="flex items-center gap-2">
+                  {currentTargetChannel?.avatar ? (
+                    <img
+                      src={currentTargetChannel.avatar}
+                      alt="Avatar"
+                      className="w-8 h-8 rounded-full border-2 border-rose-500 object-cover shrink-0"
+                    />
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-rose-500 flex items-center justify-center font-bold text-xs text-white shrink-0">
+                      {currentTargetChannel?.name?.slice(0, 2).toUpperCase() || 'FB'}
+                    </div>
+                  )}
+                  <span className="font-bold text-xs truncate max-w-[130px] drop-shadow">
+                    {currentTargetChannel?.name || 'Fanpage'}
+                  </span>
+                  <button className="px-2.5 py-0.5 rounded-full bg-white/20 hover:bg-white text-white hover:text-black border border-white/40 text-[10px] font-bold transition">
+                    Theo dõi
+                  </button>
+                </div>
+
+                <p className="text-xs text-white/95 line-clamp-3 leading-snug drop-shadow-sm font-normal">
+                  {caption || 'Mô tả Thước phim Reel sẽ xuất hiện tại đây...'}
+                </p>
+
+                {/* Ghim bình luận Shopee / Affiliate trên Reels */}
+                {enableShopee && shopeeLink && (
+                  <div className="p-2 rounded-xl bg-orange-600/90 backdrop-blur-md text-[10px] text-white flex items-center gap-1.5 font-bold shadow-lg">
+                    <ShoppingBag className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+                    <span className="truncate">🛒 Ghim cmt #1: {shopeeCommentText}</span>
                   </div>
                 )}
               </div>
-            ) : (
-              <div className="w-full h-48 bg-slate-100 dark:bg-slate-950/60 border-y border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center text-slate-500 dark:text-slate-600 text-xs">
-                <span>(Chưa có ảnh được chọn)</span>
-              </div>
-            )}
-
-            {/* Post Reactions Bar */}
-            <div className="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-              <span className="flex items-center gap-1.5">
-                <span className="w-4 h-4 rounded-full bg-blue-500 text-white flex items-center justify-center text-[10px]">👍</span>
-                <span className="w-4 h-4 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center text-[10px]">😆</span>
-                <span>Bạn và 86 người khác</span>
-              </span>
-              <span>18 bình luận</span>
             </div>
-
-            {/* Post Action Buttons */}
-            <div className="px-4 py-2 border-t border-slate-100 dark:border-slate-800 grid grid-cols-3 gap-1 text-xs text-slate-600 dark:text-slate-300 font-semibold text-center">
-              <button className="py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5">
-                <ThumbsUp className="w-3.5 h-3.5" /> Thích
-              </button>
-              <button className="py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5">
-                <MessageCircle className="w-3.5 h-3.5" /> Bình luận
-              </button>
-              <button className="py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5">
-                <Share2 className="w-3.5 h-3.5" /> Chia sẻ
-              </button>
-            </div>
-
-            {/* Pinned First Comment (Shopee Preview) */}
-            {enableShopee && shopeeLink && (
-              <div className="p-4 bg-slate-50 dark:bg-slate-950/90 border-t border-slate-200 dark:border-slate-800/80 space-y-2">
-                <div className="flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400 font-bold">
-                  <Pin className="w-3 h-3" /> Đã ghim bình luận
-                </div>
-                <div className="flex items-start gap-2.5">
-                  <div className="w-7 h-7 rounded-full bg-amber-500 shrink-0 flex items-center justify-center text-[10px] font-bold text-slate-950">
-                    {currentTargetChannel?.name?.slice(0, 2).toUpperCase() || 'CH'}
-                  </div>
-                  <div className="flex-1 bg-white dark:bg-slate-800/70 border border-slate-200 dark:border-transparent rounded-2xl px-3.5 py-2.5 text-xs text-slate-800 dark:text-slate-200 space-y-1 shadow-xs">
-                    <span className="font-bold text-slate-900 dark:text-slate-100 block">
+          ) : (
+            /* FACEBOOK FEED POST CARD MOCKUP */
+            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xl">
+              {/* Post Header */}
+              <div className="p-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/60">
+                <div className="flex items-center gap-3">
+                  {currentTargetChannel?.avatar ? (
+                    <img
+                      src={currentTargetChannel.avatar}
+                      alt="Avatar"
+                      className="w-10 h-10 rounded-full border border-amber-500 object-cover"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-amber-500 flex items-center justify-center font-bold text-slate-950">
+                      {currentTargetChannel?.name?.slice(0, 2).toUpperCase() || 'CH'}
+                    </div>
+                  )}
+                  <div>
+                    <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100 leading-tight">
                       {currentTargetChannel?.name || 'Tên Kênh'}
-                    </span>
-                    <p className="whitespace-pre-line text-slate-700 dark:text-slate-300">
-                      {shopeeCommentText}
-                    </p>
-                    <a
-                      href={shopeeLink}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-orange-600 dark:text-orange-400 hover:underline font-bold block truncate"
-                    >
-                      👉 {shopeeLink}
-                    </a>
+                    </h4>
+                    <div className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                      <span>Vừa xong</span>
+                      <span>·</span>
+                      <span>🌐</span>
+                    </div>
                   </div>
                 </div>
+                <span className="text-slate-400 text-lg">···</span>
               </div>
-            )}
 
-          </div>
+              {/* Post Content */}
+              <div className="p-4 space-y-3">
+                <p className="text-sm text-slate-800 dark:text-slate-100 whitespace-pre-line leading-relaxed font-normal">
+                  {caption || 'Nội dung bài viết sẽ hiển thị tại đây...'}
+                </p>
+              </div>
+
+              {/* Post Image */}
+              {photoPreview ? (
+                <div className="relative w-full bg-black flex items-center justify-center max-h-96 overflow-hidden group">
+                  <img 
+                    src={enableWatermark && watermarkedPreview ? watermarkedPreview : photoPreview} 
+                    alt="Preview" 
+                    className="w-full object-cover transition duration-300" 
+                  />
+                  {enableWatermark && (
+                    <div className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-slate-950/85 backdrop-blur-md border border-amber-500/40 text-[10px] font-bold text-amber-400 flex items-center gap-1 shadow-lg pointer-events-none">
+                      <ShieldCheck className="w-3 h-3 text-amber-400" />
+                      <span>Watermark {currentTargetChannel?.name || 'Góc Tăng Ca'}</span>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="w-full h-48 bg-slate-100 dark:bg-slate-950/60 border-y border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center text-slate-500 dark:text-slate-600 text-xs">
+                  <span>(Chưa có ảnh được chọn)</span>
+                </div>
+              )}
+
+              {/* Post Reactions Bar */}
+              <div className="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-4 h-4 rounded-full bg-blue-500 text-white flex items-center justify-center text-[10px]">👍</span>
+                  <span className="w-4 h-4 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center text-[10px]">😆</span>
+                  <span>Bạn và 86 người khác</span>
+                </span>
+                <span>18 bình luận</span>
+              </div>
+
+              {/* Post Action Buttons */}
+              <div className="px-4 py-2 border-t border-slate-100 dark:border-slate-800 grid grid-cols-3 gap-1 text-xs text-slate-600 dark:text-slate-300 font-semibold text-center">
+                <button className="py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5">
+                  <ThumbsUp className="w-3.5 h-3.5" /> Thích
+                </button>
+                <button className="py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5">
+                  <MessageCircle className="w-3.5 h-3.5" /> Bình luận
+                </button>
+                <button className="py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5">
+                  <Share2 className="w-3.5 h-3.5" /> Chia sẻ
+                </button>
+              </div>
+
+              {/* Pinned First Comment (Shopee Preview) */}
+              {enableShopee && shopeeLink && (
+                <div className="p-4 bg-slate-50 dark:bg-slate-950/90 border-t border-slate-200 dark:border-slate-800/80 space-y-2">
+                  <div className="flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400 font-bold">
+                    <Pin className="w-3 h-3" /> Đã ghim bình luận
+                  </div>
+                  <div className="flex items-start gap-2.5">
+                    <div className="w-7 h-7 rounded-full bg-amber-500 shrink-0 flex items-center justify-center text-[10px] font-bold text-slate-950">
+                      {currentTargetChannel?.name?.slice(0, 2).toUpperCase() || 'CH'}
+                    </div>
+                    <div className="flex-1 bg-white dark:bg-slate-800/70 border border-slate-200 dark:border-transparent rounded-2xl px-3.5 py-2.5 text-xs text-slate-800 dark:text-slate-200 space-y-1 shadow-xs">
+                      <span className="font-bold text-slate-900 dark:text-slate-100 block">
+                        {currentTargetChannel?.name || 'Tên Kênh'}
+                      </span>
+                      <p className="whitespace-pre-line text-slate-700 dark:text-slate-300">
+                        {shopeeCommentText}
+                      </p>
+                      <a
+                        href={shopeeLink}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-orange-600 dark:text-orange-400 hover:underline font-bold block truncate"
+                      >
+                        👉 {shopeeLink}
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+            </div>
+          )}
 
         </div>
 

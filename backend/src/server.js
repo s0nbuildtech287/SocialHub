@@ -10,7 +10,7 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 import { db } from './db.js';
-import { getPageInfo, fetchUserPages, getRecentPosts, publishFacebookPost } from './services/facebookService.js';
+import { getPageInfo, fetchUserPages, getRecentPosts, publishFacebookPost, publishFacebookReel } from './services/facebookService.js';
 import { generateContentIdeas, generateComicStoryScript, scanComicImage } from './services/geminiService.js';
 import { NEWS_SOURCES, fetchNewsFeed, scrapeArticleFromUrl, rewriteNewsToSocialPost } from './services/newsService.js';
 import { scrapePagePosts } from './services/facebookSpyService.js';
@@ -686,11 +686,18 @@ app.post('/api/youtube/upload-shorts', upload.single('videoFile'), async (req, r
   }
 });
 
-// 6. Đăng bài lên kênh đang chọn (hoặc kênh chỉ định)
-app.post('/api/posts/publish', upload.single('photo'), async (req, res) => {
+// 6. Đăng bài lên kênh đang chọn (hoặc kênh chỉ định) - Tự động nhận diện Post thường hoặc Reel
+app.post('/api/posts/publish', upload.any(), async (req, res) => {
   try {
-    const { message, photoUrl, shopeeLink, shopeeCommentText, channelId } = req.body;
-    const photoPath = req.file ? req.file.path : null;
+    const { message, photoUrl, videoUrl, shopeeLink, shopeeCommentText, channelId, postType } = req.body;
+    const uploadedFile = req.files?.[0] || req.file || null;
+    const filePath = uploadedFile ? uploadedFile.path : null;
+
+    const isVideo = uploadedFile 
+      ? (uploadedFile.mimetype?.startsWith('video/') || /\.(mp4|mov|webm|m4v)$/i.test(uploadedFile.originalname))
+      : Boolean(videoUrl);
+
+    const isReel = postType === 'reel' || isVideo;
 
     const channels = db.getChannels();
     const targetChannel = channelId 
@@ -704,15 +711,27 @@ app.post('/api/posts/publish', upload.single('photo'), async (req, res) => {
     let result = null;
 
     if (targetChannel.platform === 'facebook') {
-      result = await publishFacebookPost({
-        pageId: targetChannel.pageId,
-        pageToken: targetChannel.accessToken,
-        message,
-        photoPath,
-        photoUrl,
-        shopeeLink,
-        shopeeCommentText
-      });
+      if (isReel) {
+        result = await publishFacebookReel({
+          pageId: targetChannel.pageId,
+          pageToken: targetChannel.accessToken,
+          videoPath: filePath,
+          videoUrl,
+          description: message,
+          shopeeLink,
+          shopeeCommentText
+        });
+      } else {
+        result = await publishFacebookPost({
+          pageId: targetChannel.pageId,
+          pageToken: targetChannel.accessToken,
+          message,
+          photoPath: filePath,
+          photoUrl,
+          shopeeLink,
+          shopeeCommentText
+        });
+      }
     } else {
       return res.status(400).json({ error: `Nền tảng ${targetChannel.platform} đang trong lộ trình tích hợp!` });
     }
@@ -721,10 +740,14 @@ app.post('/api/posts/publish', upload.single('photo'), async (req, res) => {
       channelId: targetChannel.id,
       channelName: targetChannel.name,
       platform: targetChannel.platform,
+      type: isReel ? 'reel' : 'post',
+      typeLabel: isReel ? 'Thước phim Reel' : 'Bài viết',
       message,
-      photoUrl: req.file ? `/uploads/${req.file.filename}` : photoUrl || null,
+      photoUrl: !isReel && uploadedFile ? `/uploads/${uploadedFile.filename}` : photoUrl || null,
+      videoUrl: isReel && uploadedFile ? `/uploads/${uploadedFile.filename}` : videoUrl || null,
+      permalink_url: result.permalink || null,
       shopeeLink: shopeeLink || null,
-      fbPostId: result.postId,
+      fbPostId: result.postId || result.videoId,
       hasShopeeComment: Boolean(result.shopeeComment)
     });
 
@@ -735,20 +758,78 @@ app.post('/api/posts/publish', upload.single('photo'), async (req, res) => {
   }
 });
 
-// 7. Lên lịch hẹn giờ
-app.post('/api/posts/schedule', upload.single('photo'), (req, res) => {
+// 6.1. Endpoint chuyên biệt: Đăng Thước phim Facebook Reels (Hỗ trợ gọi trực tiếp từ Xưởng Video / Comic Studio)
+app.post('/api/facebook/publish-reel', upload.any(), async (req, res) => {
   try {
-    const { message, photoUrl, shopeeLink, shopeeCommentText, scheduledTime, channelId } = req.body;
-    const photoPath = req.file ? req.file.path : null;
+    const { message, description, videoUrl, shopeeLink, shopeeCommentText, channelId } = req.body;
+    const uploadedFile = req.files?.[0] || req.file || null;
+    const videoPath = uploadedFile ? uploadedFile.path : null;
+
+    const channels = db.getChannels();
+    const targetChannel = channelId
+      ? channels.find((c) => c.id === channelId)
+      : db.getActiveChannel();
+
+    if (!targetChannel || targetChannel.platform !== 'facebook') {
+      return res.status(400).json({ error: 'Không tìm thấy Fanpage Facebook hợp lệ để đăng Reel' });
+    }
+
+    const reelDesc = description || message || '';
+    const result = await publishFacebookReel({
+      pageId: targetChannel.pageId,
+      pageToken: targetChannel.accessToken,
+      videoPath,
+      videoUrl,
+      description: reelDesc,
+      shopeeLink,
+      shopeeCommentText
+    });
+
+    const saved = db.addPost({
+      channelId: targetChannel.id,
+      channelName: targetChannel.name,
+      platform: 'facebook',
+      type: 'reel',
+      typeLabel: 'Thước phim Reel',
+      message: reelDesc,
+      videoUrl: uploadedFile ? `/uploads/${uploadedFile.filename}` : videoUrl || null,
+      permalink_url: result.permalink || null,
+      shopeeLink: shopeeLink || null,
+      fbPostId: result.videoId,
+      hasShopeeComment: Boolean(result.shopeeComment)
+    });
+
+    res.json({ success: true, post: saved, result });
+  } catch (err) {
+    console.error('Lỗi publish Facebook Reel:', err.response?.data || err.message);
+    res.status(500).json({ error: err.response?.data?.error?.message || err.message });
+  }
+});
+
+// 7. Lên lịch hẹn giờ
+app.post('/api/posts/schedule', upload.any(), (req, res) => {
+  try {
+    const { message, photoUrl, videoUrl, shopeeLink, shopeeCommentText, scheduledTime, channelId, postType } = req.body;
+    const uploadedFile = req.files?.[0] || req.file || null;
+    const filePath = uploadedFile ? uploadedFile.path : null;
     const targetChannel = channelId ? db.getChannels().find((c) => c.id === channelId) : db.getActiveChannel();
+
+    const isVideo = uploadedFile 
+      ? (uploadedFile.mimetype?.startsWith('video/') || /\.(mp4|mov|webm|m4v)$/i.test(uploadedFile.originalname))
+      : Boolean(videoUrl);
+
+    const isReel = postType === 'reel' || isVideo;
 
     const item = db.addScheduled({
       channelId: targetChannel?.id,
       channelName: targetChannel?.name,
       platform: targetChannel?.platform,
+      postType: isReel ? 'reel' : 'post',
       message,
-      photoPath,
-      photoUrl,
+      photoPath: !isReel ? filePath : null,
+      videoPath: isReel ? filePath : null,
+      photoUrl: !isReel ? (uploadedFile ? `/uploads/${uploadedFile.filename}` : photoUrl) : null,
+      videoUrl: isReel ? (uploadedFile ? `/uploads/${uploadedFile.filename}` : videoUrl) : null,
       shopeeLink,
       shopeeCommentText,
       scheduledTime
@@ -776,25 +857,42 @@ cron.schedule('* * * * *', async () => {
       try {
         const targetChannel = channels.find((c) => c.id === item.channelId) || channels[0];
         if (targetChannel && targetChannel.platform === 'facebook') {
-          const result = await publishFacebookPost({
-            pageId: targetChannel.pageId,
-            pageToken: targetChannel.accessToken,
-            message: item.message,
-            photoPath: item.photoPath,
-            photoUrl: item.photoUrl,
-            shopeeLink: item.shopeeLink,
-            shopeeCommentText: item.shopeeCommentText
-          });
+          let result = null;
+          if (item.postType === 'reel') {
+            result = await publishFacebookReel({
+              pageId: targetChannel.pageId,
+              pageToken: targetChannel.accessToken,
+              videoPath: item.videoPath,
+              videoUrl: item.videoUrl,
+              description: item.message,
+              shopeeLink: item.shopeeLink,
+              shopeeCommentText: item.shopeeCommentText
+            });
+          } else {
+            result = await publishFacebookPost({
+              pageId: targetChannel.pageId,
+              pageToken: targetChannel.accessToken,
+              message: item.message,
+              photoPath: item.photoPath,
+              photoUrl: item.photoUrl,
+              shopeeLink: item.shopeeLink,
+              shopeeCommentText: item.shopeeCommentText
+            });
+          }
 
           db.updateScheduledStatus(item.id, 'published');
           db.addPost({
             channelId: targetChannel.id,
             channelName: targetChannel.name,
             platform: targetChannel.platform,
+            type: item.postType || 'post',
+            typeLabel: item.postType === 'reel' ? 'Thước phim Reel' : 'Bài viết',
             message: item.message,
             photoUrl: item.photoUrl,
+            videoUrl: item.videoUrl,
+            permalink_url: result.permalink || null,
             shopeeLink: item.shopeeLink,
-            fbPostId: result.postId,
+            fbPostId: result.postId || result.videoId,
             hasShopeeComment: Boolean(result.shopeeComment),
             isScheduled: true
           });

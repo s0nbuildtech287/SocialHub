@@ -324,6 +324,12 @@ export default function YouTubeComicStudioTab({ onNavigate }) {
   const [isUploadingYoutube, setIsUploadingYoutube] = useState(false);
   const [youtubeUploadedVideo, setYoutubeUploadedVideo] = useState(null);
 
+  // Facebook Fanpages & Reels States
+  const [fbChannels, setFbChannels] = useState([]);
+  const [activeFbChannel, setActiveFbChannel] = useState(null);
+  const [isUploadingReel, setIsUploadingReel] = useState(false);
+  const [fbReelSuccess, setFbReelSuccess] = useState(null);
+
   const fetchYoutubeChannel = async () => {
     try {
       const res = await axios.get('/api/youtube/channel');
@@ -336,11 +342,23 @@ export default function YouTubeComicStudioTab({ onNavigate }) {
     }
   };
 
+  const fetchFacebookPages = async () => {
+    try {
+      const res = await axios.get('/api/status');
+      const list = res.data?.channels?.filter(c => c.platform === 'facebook') || [];
+      setFbChannels(list);
+      setActiveFbChannel(res.data?.activeChannel?.platform === 'facebook' ? res.data.activeChannel : list[0] || null);
+    } catch (err) {
+      console.log('Lỗi lấy danh sách Fanpage:', err.message);
+    }
+  };
+
   useEffect(() => {
     try {
       localStorage.removeItem('socialhub_last_comic_story');
     } catch {}
     fetchYoutubeChannel();
+    fetchFacebookPages();
 
     // Kiểm tra nếu redirect từ Google OAuth callback về có query ?youtube_connected=true
     const urlParams = new URLSearchParams(window.location.search);
@@ -432,6 +450,52 @@ export default function YouTubeComicStudioTab({ onNavigate }) {
       alert('Lỗi đăng video lên YouTube: ' + (err.response?.data?.error || err.message));
     } finally {
       setIsUploadingYoutube(false);
+    }
+  };
+
+  const handlePublishToFacebookReel = async (customVideoUrl = null) => {
+    const targetVideoUrl = customVideoUrl || renderedResult?.videoUrl;
+    if (!targetVideoUrl) {
+      alert('Chưa có video render xong để đăng!');
+      return;
+    }
+    if (!activeFbChannel) {
+      alert('Chưa có Fanpage Facebook nào được kết nối trong hệ thống!');
+      return;
+    }
+
+    const confirmPost = window.confirm(`Bạn có chắc chắn muốn xuất bản video này thành Thước phim (Reels) lên Fanpage "${activeFbChannel.name}"?`);
+    if (!confirmPost) return;
+
+    setIsUploadingReel(true);
+    setFbReelSuccess(null);
+
+    try {
+      const reelTitle = uploadTitle || currentStory?.title || 'Triết lý Stoic cuộc sống';
+      const reelLesson = currentStory?.coreLesson ? `\n\n💡 Bài học: ${currentStory.coreLesson}` : '';
+      const reelDesc = `${reelTitle}${reelLesson}\n\n#reels #viral #stoic #trietly #cuocsong #shorts`;
+
+      const res = await axios.post('/api/facebook/publish-reel', {
+        channelId: activeFbChannel.id,
+        videoUrl: targetVideoUrl,
+        description: reelDesc
+      });
+
+      if (res.data?.success) {
+        setFbReelSuccess({
+          permalink: res.data.result?.permalink || `https://facebook.com/${activeFbChannel.pageId}`,
+          pageName: activeFbChannel.name
+        });
+        setNotification({
+          type: 'success',
+          message: `🎉 Đã xuất bản Thước phim Reel thành công lên Fanpage "${activeFbChannel.name}"!`
+        });
+      }
+    } catch (err) {
+      console.error('Lỗi upload Facebook Reel:', err);
+      alert('Lỗi đăng Facebook Reel: ' + (err.response?.data?.error || err.message));
+    } finally {
+      setIsUploadingReel(false);
     }
   };
 
@@ -2530,6 +2594,74 @@ Yêu cầu định dạng: Viết bằng tiếng Anh với lời thoại ngắn,
                           <Youtube className="w-4 h-4 text-white" />
                           <span>Kết Nối Kênh YouTube (OAuth 2.0) Để Đăng</span>
                         </button>
+                      )}
+                    </div>
+
+                    {/* FACEBOOK REELS 1-CLICK PUBLISH SECTION */}
+                    <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-slate-800 dark:text-slate-200 text-xs flex items-center gap-1.5">
+                          <Film className="w-4 h-4 text-pink-500" />
+                          <span>Xuất Bản Lên Facebook Reels:</span>
+                        </span>
+                        {activeFbChannel ? (
+                          <span className="text-[10px] text-pink-600 dark:text-pink-400 font-bold flex items-center gap-1">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>{activeFbChannel.name}</span>
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-amber-500 font-semibold">Chưa có Fanpage</span>
+                        )}
+                      </div>
+
+                      {activeFbChannel ? (
+                        <div className="space-y-2">
+                          {fbChannels.length > 1 && (
+                            <div className="flex items-center gap-2">
+                              <span className="text-[11px] text-slate-500 font-medium">Chọn Page:</span>
+                              <select
+                                value={activeFbChannel.id}
+                                onChange={(e) => {
+                                  const selected = fbChannels.find(c => c.id === e.target.value);
+                                  if (selected) setActiveFbChannel(selected);
+                                }}
+                                className="flex-1 px-2.5 py-1 text-xs rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-semibold text-slate-800 dark:text-slate-200 focus:outline-none"
+                              >
+                                {fbChannels.map(c => (
+                                  <option key={c.id} value={c.id}>{c.name}</option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
+
+                          <button
+                            onClick={() => handlePublishToFacebookReel()}
+                            disabled={isUploadingReel}
+                            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-pink-600 via-rose-600 to-red-600 hover:from-pink-500 hover:to-rose-500 text-white font-black text-xs transition shadow-md shadow-pink-500/20 flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                          >
+                            <Film className={`w-4 h-4 ${isUploadingReel ? 'animate-spin' : ''}`} />
+                            <span>{isUploadingReel ? 'Đang xuất bản Facebook Reel...' : `🎬 Đăng Ngay Lên Facebook Reels (${activeFbChannel.name})`}</span>
+                          </button>
+
+                          {fbReelSuccess && (
+                            <div className="p-3 rounded-xl bg-pink-500/10 border border-pink-500/30 text-pink-600 dark:text-pink-400 text-xs flex items-center justify-between animate-fadeIn">
+                              <span className="font-bold">Đã đăng thành công lên Reels!</span>
+                              <a
+                                href={fbReelSuccess.permalink}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="font-black underline hover:text-pink-300 flex items-center gap-1"
+                              >
+                                <span>Xem Reel</span>
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="text-[11px] text-slate-500 italic">
+                          Hãy kết nối ít nhất 1 Fanpage Facebook (như Stoic Frames hoặc Góc Tăng Ca) ở góc trái để sử dụng.
+                        </div>
                       )}
                     </div>
                   </div>
