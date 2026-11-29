@@ -307,64 +307,64 @@ def render_sync_video(config):
                 if speaker == 'charB' and voice_cast.get('charA') == voice_cast.get('charB'):
                     rate = '+6%'
 
-                    voice_to_use = voice
-                    is_vi_old_male = (voice == 'vi-VN-NamMinhOld')
-                    is_vi_old_female = (voice == 'vi-VN-HoaiMyOld')
-                    is_vi_be_trai = (voice == 'vi-VN-BeTrai')
-                    is_vi_be_gai = (voice == 'vi-VN-BeGai')
-                    is_vi_nam_trung = (voice == 'vi-VN-NamTrungNien')
-                    is_vi_nu_trung = (voice == 'vi-VN-NuTrungNien')
-                    is_en_old_aria = (voice == 'en-US-AriaOld')
-                    is_en_old_libby = (voice == 'en-GB-LibbyOld')
+                voice_to_use = voice
+                is_vi_old_male = (voice == 'vi-VN-NamMinhOld')
+                is_vi_old_female = (voice == 'vi-VN-HoaiMyOld')
+                is_vi_be_trai = (voice == 'vi-VN-BeTrai')
+                is_vi_be_gai = (voice == 'vi-VN-BeGai')
+                is_vi_nam_trung = (voice == 'vi-VN-NamTrungNien')
+                is_vi_nu_trung = (voice == 'vi-VN-NuTrungNien')
+                is_en_old_aria = (voice == 'en-US-AriaOld')
+                is_en_old_libby = (voice == 'en-GB-LibbyOld')
 
+                if is_vi_old_male:
+                    voice_to_use = 'vi-VN-NamMinhNeural'
+                    rate = '-8%'
+                elif is_vi_old_female:
+                    voice_to_use = 'vi-VN-HoaiMyNeural'
+                    rate = '-5%'
+                elif is_vi_be_trai:
+                    voice_to_use = 'vi-VN-NamMinhNeural'
+                elif is_vi_be_gai:
+                    voice_to_use = 'vi-VN-HoaiMyNeural'
+                elif is_vi_nam_trung:
+                    voice_to_use = 'vi-VN-NamMinhNeural'
+                    rate = '+0%'
+                elif is_vi_nu_trung:
+                    voice_to_use = 'vi-VN-HoaiMyNeural'
+                    rate = '-2%'
+                elif is_en_old_aria:
+                    voice_to_use = 'en-US-AriaNeural'
+                    rate = '-5%'
+                elif is_en_old_libby:
+                    voice_to_use = 'en-GB-LibbyNeural'
+                    rate = '-5%'
+
+                ok = asyncio.run(generate_tts_clip(text, voice_to_use, clip_p, rate=rate))
+                if ok and os.path.exists(clip_p):
+                    temp_shift = clip_p.replace('.mp3', '_shift.mp3')
+                    cmd_sh = None
                     if is_vi_old_male:
-                        voice_to_use = 'vi-VN-NamMinhNeural'
-                        rate = '-8%'
+                        cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*0.83,aresample=24000,atempo=1.20,equalizer=f=3200:t=q:w=1:g=-9,equalizer=f=140:t=q:w=1:g=3.5', temp_shift]
                     elif is_vi_old_female:
-                        voice_to_use = 'vi-VN-HoaiMyNeural'
-                        rate = '-5%'
+                        cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*0.91,aresample=24000,atempo=1.05,equalizer=f=3000:t=q:w=1.0:g=-5,equalizer=f=350:t=q:w=1.2:g=2.5', temp_shift]
                     elif is_vi_be_trai:
-                        voice_to_use = 'vi-VN-NamMinhNeural'
+                        cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*1.18,aresample=24000,atempo=0.86,equalizer=f=2400:t=q:w=1.0:g=2.0', temp_shift]
                     elif is_vi_be_gai:
-                        voice_to_use = 'vi-VN-HoaiMyNeural'
+                        cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*1.15,aresample=24000,atempo=0.88,equalizer=f=2800:t=q:w=1.0:g=1.5', temp_shift]
                     elif is_vi_nam_trung:
-                        voice_to_use = 'vi-VN-NamMinhNeural'
-                        rate = '+0%'
+                        cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*0.94,aresample=24000,atempo=1.06,equalizer=f=180:t=q:w=1:g=4.0,equalizer=f=2500:t=q:w=1:g=2.0', temp_shift]
                     elif is_vi_nu_trung:
-                        voice_to_use = 'vi-VN-HoaiMyNeural'
-                        rate = '-2%'
-                    elif is_en_old_aria:
-                        voice_to_use = 'en-US-AriaNeural'
-                        rate = '-5%'
-                    elif is_en_old_libby:
-                        voice_to_use = 'en-GB-LibbyNeural'
-                        rate = '-5%'
+                        cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*0.95,aresample=24000,atempo=1.05,equalizer=f=320:t=q:w=1.2:g=2.0', temp_shift]
+                    elif is_en_old_aria or is_en_old_libby:
+                        cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*0.91,aresample=24000,atempo=1.04,equalizer=f=3200:t=q:w=1.0:g=-4,equalizer=f=350:t=q:w=1.2:g=2.5', temp_shift]
 
-                    ok = asyncio.run(generate_tts_clip(text, voice_to_use, clip_p, rate=rate))
-                    if ok and os.path.exists(clip_p):
-                        temp_shift = clip_p.replace('.mp3', '_shift.mp3')
-                        cmd_sh = None
-                        if is_vi_old_male:
-                            cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*0.83,aresample=24000,atempo=1.20,equalizer=f=3200:t=q:w=1:g=-9,equalizer=f=140:t=q:w=1:g=3.5', temp_shift]
-                        elif is_vi_old_female:
-                            cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*0.91,aresample=24000,atempo=1.05,equalizer=f=3000:t=q:w=1.0:g=-5,equalizer=f=350:t=q:w=1.2:g=2.5', temp_shift]
-                        elif is_vi_be_trai:
-                            cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*1.18,aresample=24000,atempo=0.86,equalizer=f=2400:t=q:w=1.0:g=2.0', temp_shift]
-                        elif is_vi_be_gai:
-                            cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*1.15,aresample=24000,atempo=0.88,equalizer=f=2800:t=q:w=1.0:g=1.5', temp_shift]
-                        elif is_vi_nam_trung:
-                            cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*0.94,aresample=24000,atempo=1.06,equalizer=f=180:t=q:w=1:g=4.0,equalizer=f=2500:t=q:w=1:g=2.0', temp_shift]
-                        elif is_vi_nu_trung:
-                            cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*0.95,aresample=24000,atempo=1.05,equalizer=f=320:t=q:w=1.2:g=2.0', temp_shift]
-                        elif is_en_old_aria or is_en_old_libby:
-                            cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*0.91,aresample=24000,atempo=1.04,equalizer=f=3200:t=q:w=1.0:g=-4,equalizer=f=350:t=q:w=1.2:g=2.5', temp_shift]
+                    if cmd_sh and subprocess.run(cmd_sh, check=False, stderr=subprocess.DEVNULL).returncode == 0 and os.path.exists(temp_shift):
+                        shutil.move(temp_shift, clip_p)
 
-                        if cmd_sh and subprocess.run(cmd_sh, check=False, stderr=subprocess.DEVNULL).returncode == 0 and os.path.exists(temp_shift):
-                            shutil.move(temp_shift, clip_p)
-
-                    if not ok or not os.path.exists(clip_p) or os.path.getsize(clip_p) < 100:
-                        cmd_silence = [ffmpeg_exe, '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', '2.5', '-c:a', 'libmp3lame', clip_p]
-                        subprocess.run(cmd_silence, check=True, stderr=subprocess.DEVNULL)
+                if not ok or not os.path.exists(clip_p) or os.path.getsize(clip_p) < 100:
+                    cmd_silence = [ffmpeg_exe, '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', '2.5', '-c:a', 'libmp3lame', clip_p]
+                    subprocess.run(cmd_silence, check=True, stderr=subprocess.DEVNULL)
 
                 dur_clip = get_audio_duration(clip_p, ffmpeg_exe)
                 scene_durations.append(dur_clip)
@@ -452,77 +452,83 @@ def render_sync_video(config):
                 output_path
             ])
 
-        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        render_log_path = os.path.join(temp_dir, 'ffmpeg_render.log')
+        with open(render_log_path, 'wb') as render_log_f:
+            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=render_log_f)
 
-        broken_pipe = False
-        try:
-            # Ghi các frame ảnh bìa toàn cảnh vào phần mở đầu video (1.8s) để YouTube Shorts bắt làm ảnh đại diện trên Shorts Feed & Tab Shorts
-            intro_frames_count = int(intro_sec * fps) if intro_sec > 0 else 2
-            for f in range(intro_frames_count):
-                proc.stdin.write(cover_canvas.tobytes())
+            broken_pipe = False
+            try:
+                # Ghi các frame ảnh bìa toàn cảnh vào phần mở đầu video (1.8s) để YouTube Shorts bắt làm ảnh đại diện trên Shorts Feed & Tab Shorts
+                intro_frames_count = int(intro_sec * fps) if intro_sec > 0 else 2
+                for f in range(intro_frames_count):
+                    proc.stdin.write(cover_canvas.tobytes())
 
-            for s_idx, (bx, by, bw, bh) in enumerate(all_scenes):
-                if broken_pipe:
-                    break
-                pad_x, pad_y = 3, 3
-                y1, y2 = max(0, by - pad_y), min(h, by + bh + pad_y)
-                x1, x2 = max(0, bx - pad_x), min(w, bx + bw + pad_x)
-                crop = img[y1:y2, x1:x2]
-                ch, cw, _ = crop.shape
-
-                max_w, max_h = 1000, 1550
-                scale = min(max_w / cw, max_h / ch)
-                base_w, base_h = int(cw * scale), int(ch * scale)
-                base_resized = cv2.resize(crop, (base_w, base_h), interpolation=cv2.INTER_LANCZOS4)
-
-                panel_bg = cv2.resize(crop, (TW, TH), interpolation=cv2.INTER_LINEAR)
-                panel_bg = cv2.GaussianBlur(panel_bg, (81, 81), 0)
-                panel_bg = (panel_bg * 0.40).astype(np.uint8)
-
-                dur = scene_durations[s_idx]
-                frames_count = int(dur * fps)
-
-                for f in range(frames_count):
-                    progress = f / max(1, frames_count - 1)
-                    z = 1.0 + 0.05 * progress
-                    cur_w, cur_h = int(base_w * z), int(base_h * z)
-                    zoomed = cv2.resize(base_resized, (cur_w, cur_h), interpolation=cv2.INTER_LINEAR)
-                    bordered = cv2.copyMakeBorder(zoomed, 6, 6, 6, 6, cv2.BORDER_CONSTANT, value=[255, 255, 255])
-                    bh_f, bw_f, _ = bordered.shape
-
-                    canvas = panel_bg.copy()
-                    pos_x, pos_y = (TW - bw_f) // 2, (TH - bh_f) // 2
-
-                    src_y1 = max(0, -pos_y)
-                    src_x1 = max(0, -pos_x)
-                    dst_y1 = max(0, pos_y)
-                    dst_x1 = max(0, pos_x)
-                    dst_y2 = min(TH, pos_y + bh_f)
-                    dst_x2 = min(TW, pos_x + bw_f)
-                    src_y2 = src_y1 + (dst_y2 - dst_y1)
-                    src_x2 = src_x1 + (dst_x2 - dst_x1)
-
-                    if dst_y2 > dst_y1 and dst_x2 > dst_x1:
-                        canvas[dst_y1:dst_y2, dst_x1:dst_x2] = bordered[src_y1:src_y2, src_x1:src_x2]
-
-                    try:
-                        proc.stdin.write(canvas.tobytes())
-                    except (BrokenPipeError, IOError):
-                        broken_pipe = True
+                for s_idx, (bx, by, bw, bh) in enumerate(all_scenes):
+                    if broken_pipe:
                         break
-        except (BrokenPipeError, IOError):
-            broken_pipe = True
+                    pad_x, pad_y = 3, 3
+                    y1, y2 = max(0, by - pad_y), min(h, by + bh + pad_y)
+                    x1, x2 = max(0, bx - pad_x), min(w, bx + bw + pad_x)
+                    crop = img[y1:y2, x1:x2]
+                    ch, cw, _ = crop.shape
 
-        try:
-            if proc.stdin and not proc.stdin.closed:
-                proc.stdin.close()
-        except Exception:
-            pass
+                    max_w, max_h = 1000, 1550
+                    scale = min(max_w / cw, max_h / ch)
+                    base_w, base_h = int(cw * scale), int(ch * scale)
+                    base_resized = cv2.resize(crop, (base_w, base_h), interpolation=cv2.INTER_LANCZOS4)
 
-        stdout, stderr = proc.communicate()
+                    panel_bg = cv2.resize(crop, (TW, TH), interpolation=cv2.INTER_LINEAR)
+                    panel_bg = cv2.GaussianBlur(panel_bg, (81, 81), 0)
+                    panel_bg = (panel_bg * 0.40).astype(np.uint8)
+
+                    dur = scene_durations[s_idx]
+                    frames_count = int(dur * fps)
+
+                    for f in range(frames_count):
+                        progress = f / max(1, frames_count - 1)
+                        z = 1.0 + 0.05 * progress
+                        cur_w, cur_h = int(base_w * z), int(base_h * z)
+                        zoomed = cv2.resize(base_resized, (cur_w, cur_h), interpolation=cv2.INTER_LINEAR)
+                        bordered = cv2.copyMakeBorder(zoomed, 6, 6, 6, 6, cv2.BORDER_CONSTANT, value=[255, 255, 255])
+                        bh_f, bw_f, _ = bordered.shape
+
+                        canvas = panel_bg.copy()
+                        pos_x, pos_y = (TW - bw_f) // 2, (TH - bh_f) // 2
+
+                        src_y1 = max(0, -pos_y)
+                        src_x1 = max(0, -pos_x)
+                        dst_y1 = max(0, pos_y)
+                        dst_x1 = max(0, pos_x)
+                        dst_y2 = min(TH, pos_y + bh_f)
+                        dst_x2 = min(TW, pos_x + bw_f)
+                        src_y2 = src_y1 + (dst_y2 - dst_y1)
+                        src_x2 = src_x1 + (dst_x2 - dst_x1)
+
+                        if dst_y2 > dst_y1 and dst_x2 > dst_x1:
+                            canvas[dst_y1:dst_y2, dst_x1:dst_x2] = bordered[src_y1:src_y2, src_x1:src_x2]
+
+                        try:
+                            proc.stdin.write(canvas.tobytes())
+                        except (BrokenPipeError, IOError):
+                            broken_pipe = True
+                            break
+            except (BrokenPipeError, IOError):
+                broken_pipe = True
+
+            try:
+                if proc.stdin and not proc.stdin.closed:
+                    proc.stdin.close()
+            except Exception:
+                pass
+
+            proc.wait()
+
         if not os.path.exists(output_path) or os.path.getsize(output_path) < 1000:
-            err_msg = stderr.decode('utf-8', errors='ignore') if stderr else "Unknown ffmpeg error"
-            raise RuntimeError(f"FFmpeg render error (exit code {proc.returncode}): {err_msg[:400]}")
+            err_msg = ""
+            if os.path.exists(render_log_path):
+                with open(render_log_path, 'r', encoding='utf-8', errors='ignore') as lf:
+                    err_msg = lf.read()
+            raise RuntimeError(f"FFmpeg render error (exit code {proc.returncode}): {err_msg[-400:]}")
 
     finally:
         if os.path.exists(temp_dir):
