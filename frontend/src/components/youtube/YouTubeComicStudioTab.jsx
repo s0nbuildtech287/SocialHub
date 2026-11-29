@@ -818,7 +818,7 @@ export default function YouTubeComicStudioTab({ onNavigate }) {
         audioRef.current.pause();
         setPlayingBgmId(null);
       }
-      const audio = new Audio(`http://localhost:5000/assets/voices/${voiceId}.mp3`);
+      const audio = new Audio(`http://localhost:5000/assets/voices/${voiceId}.mp3?t=${Date.now()}`);
       audio.volume = 0.9;
       audio.onended = () => setPlayingVoiceId(null);
       audio.onerror = () => setPlayingVoiceId(null);

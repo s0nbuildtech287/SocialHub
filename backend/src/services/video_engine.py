@@ -260,16 +260,17 @@ def render_sync_video(config):
 
                     if is_vi_old_male:
                         voice_to_use = 'vi-VN-NamMinhNeural'
+                        rate = '-8%'
                     elif is_vi_old_female:
                         voice_to_use = 'vi-VN-HoaiMyNeural'
-                        rate = '-4%'
+                        rate = '-5%'
                     elif is_vi_be_trai:
                         voice_to_use = 'vi-VN-NamMinhNeural'
                     elif is_vi_be_gai:
                         voice_to_use = 'vi-VN-HoaiMyNeural'
                     elif is_vi_nam_trung:
                         voice_to_use = 'vi-VN-NamMinhNeural'
-                        rate = '-2%'
+                        rate = '+0%'
                     elif is_vi_nu_trung:
                         voice_to_use = 'vi-VN-HoaiMyNeural'
                         rate = '-2%'
@@ -285,7 +286,7 @@ def render_sync_video(config):
                         temp_shift = clip_p.replace('.mp3', '_shift.mp3')
                         cmd_sh = None
                         if is_vi_old_male:
-                            cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*0.89,aresample=24000,atempo=1.12', temp_shift]
+                            cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*0.83,aresample=24000,atempo=1.20,equalizer=f=3200:t=q:w=1:g=-9,equalizer=f=140:t=q:w=1:g=3.5', temp_shift]
                         elif is_vi_old_female:
                             cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*0.91,aresample=24000,atempo=1.05,equalizer=f=3000:t=q:w=1.0:g=-5,equalizer=f=350:t=q:w=1.2:g=2.5', temp_shift]
                         elif is_vi_be_trai:
@@ -293,7 +294,7 @@ def render_sync_video(config):
                         elif is_vi_be_gai:
                             cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*1.15,aresample=24000,atempo=0.88,equalizer=f=2800:t=q:w=1.0:g=1.5', temp_shift]
                         elif is_vi_nam_trung:
-                            cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*0.94,aresample=24000,atempo=1.06,equalizer=f=180:t=q:w=1.2:g=2.5', temp_shift]
+                            cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*0.94,aresample=24000,atempo=1.06,equalizer=f=180:t=q:w=1:g=4.0,equalizer=f=2500:t=q:w=1:g=2.0', temp_shift]
                         elif is_vi_nu_trung:
                             cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*0.95,aresample=24000,atempo=1.05,equalizer=f=320:t=q:w=1.2:g=2.0', temp_shift]
                         elif is_en_old_aria or is_en_old_libby:
