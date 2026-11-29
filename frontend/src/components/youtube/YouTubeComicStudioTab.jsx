@@ -980,12 +980,26 @@ export default function YouTubeComicStudioTab({ onNavigate }) {
       const pNum = p.panelNumber || (idx + 1);
       const desc = p.sceneDescription || p.title || '';
       let dial = p.dialogue || p.dialogueOrNarration || '';
+      let isCaption = false;
       if (typeof dial === 'string') {
         dial = dial.split('\n')[0].replace(/\(.*?\)/g, '').replace(/["']/g, '').trim();
+        const lower = dial.toLowerCase();
+        if (
+          lower.includes('dẫn chuyện:') || lower.includes('người dẫn chuyện:') ||
+          lower.includes('lời dẫn:') || lower.includes('người kể:') || lower.includes('narrator:') || lower.includes('caption:')
+        ) {
+          isCaption = true;
+        }
+        // Loại bỏ triệt để tiền tố dẫn chuyện
+        dial = dial.replace(/^(dẫn chuyện|người dẫn chuyện|người kể chuyện|người kể|lời dẫn|narrator|narration|caption)\s*:\s*/i, '');
+        // Loại bỏ tiền tố tên nhân vật (ví dụ "Bà lão: ", "Cậu thanh niên: ") để bong bóng thoại chỉ chứa câu thoại sạch
+        dial = dial.replace(/^[^:]{1,25}:\s*/, '');
+        dial = dial.replace(/^["'“”]/, '').replace(/["'“”]$/, '').trim();
       } else {
         dial = '';
       }
-      return `- Panel ${pNum}: ${desc}${dial ? ` (speech bubble: "${dial}")` : ''}`;
+      const tag = isCaption ? 'narrative caption box' : 'speech bubble';
+      return `- Panel ${pNum}: ${desc}${dial ? ` (${tag}: "${dial}")` : ''}`;
     }).join('\n');
 
     const quote = (story.bottomPunchline || '').replace(/["']/g, '').trim();
@@ -1000,6 +1014,7 @@ Panels sequence (2 characters having a meaningful dialogue${isVi ? ' with Vietna
 ${panelsText}
 
 Clear readable speech bubbles and small narrative caption boxes with legible typography inside each panel. Expressive gentle characters talking directly to each other.
+CRITICAL TEXT & BUBBLE RULES: DO NOT write prefix labels like "Dẫn chuyện:", "Người kể:", "Lời dẫn:" or "Narrator:" in any caption boxes or bubbles. Write ONLY the pure narration sentence directly (e.g. "Năm thứ nhất, mầm xanh vươn mình đón nắng", NEVER "Dẫn chuyện: ..."). The audience naturally understands narration without any prefix label. In speech bubbles, DO NOT write speaker names like "Bà lão:" or "Cậu thanh niên:", write only the spoken words.
 
 Bottom footer features a wide inspirational quote with a small delicate central icon: "${quote}".
 
@@ -1027,11 +1042,16 @@ QUY TẮC BẮT BUỘC:
    - Panel 10 & 11: Hoa trái ngọt ngào để lại cho thế hệ sau hoặc khung cảnh hoàng hôn ấm áp chiêm nghiệm cuộc đời.
 3. LỜI THOẠI HOÀN TOÀN BẰNG TIẾNG VIỆT:
    - Dưới 12 từ mỗi ô thoại, cực kỳ súc tích, mộc mạc và dễ đọc trên điện thoại.
-   - Định dạng: Tên nhân vật: "Lời thoại tiếng Việt"
+   - QUY TẮC CỰC KỲ QUAN TRỌNG VỀ Ô DẪN CHUYỆN (TUYỆT ĐỐI TUÂN THỦ):
+     + TUYỆT ĐỐI KHÔNG thêm chữ "Dẫn chuyện:", "Người dẫn chuyện:", "Lời dẫn:", "Người kể:" vào nội dung ô chữ.
+     + Người đọc nhìn tranh tự khắc hiểu được đó là lời dẫn/thời gian trôi, việc viết chữ "Dẫn chuyện:" làm thừa thãi và mất thẩm mỹ khung tranh.
+     + Ví dụ ĐÚNG: "Năm thứ nhất, mầm xanh vươn mình đón nắng." (Viết thẳng câu dẫn).
+     + Ví dụ SAI: "Dẫn chuyện: Năm thứ nhất, mầm xanh vươn mình đón nắng." (CẤM ghi chữ "Dẫn chuyện:").
+   - Trong bong bóng thoại nhân vật (speech bubbles): Chỉ ghi trực tiếp câu nói của nhân vật (ví dụ: "Ta đã quên mất điều này."), KHÔNG ghi nhãn tên nhân vật như "Cậu thanh niên:" hay "Bà lão:" vào trong bóng thoại của hình vẽ.
 
 Yêu cầu định dạng xuất ra:
 - Viết 100% bằng Tiếng Việt (Tiêu đề, phân cảnh, lời thoại và câu danh ngôn ở đáy trang).
-- Cuối bài xuất thêm 1 Prompt tiếng Anh hoàn chỉnh (11 panels, 2 columns, style warm storybook vintage watercolor, --ar 9:16) kèm chỉ dẫn vẽ các bong bóng thoại tiếng Việt để dán vào Midjourney / Ideogram.` : `Bạn là một nhà biên kịch truyện tranh ngụ ngôn ngắn (Fable Comic Writer) chuyên sản xuất nội dung cảm động, truyền cảm hứng trên YouTube Shorts & TikTok.
+- Cuối bài xuất thêm 1 Prompt tiếng Anh hoàn chỉnh (11 panels, 2 columns, style warm storybook vintage watercolor, --ar 9:16) kèm chỉ dẫn vẽ các bong bóng thoại tiếng Việt (LƯU Ý: ghi rõ trong Prompt tiếng Anh "CRITICAL: DO NOT write 'Dẫn chuyện:' or 'Narrator:' prefix in caption boxes, only write the pure narrative text") để dán vào Midjourney / Ideogram.` : `Bạn là một nhà biên kịch truyện tranh ngụ ngôn ngắn (Fable Comic Writer) chuyên sản xuất nội dung cảm động, truyền cảm hứng trên YouTube Shorts & TikTok.
 
 Nhiệm vụ: Viết một câu chuyện ngụ ngôn sâu sắc về chủ đề: "${topic}"
 Phong cách: Tương tự như câu chuyện kinh điển "THE OLD WOMAN AND THE APPLE TREE" (Bà lão 80 tuổi trồng cây táo có 11 khung tranh).
@@ -1074,7 +1094,8 @@ Yêu cầu mỗi chủ đề gồm:
 4. Cú lật ngược tư duy (The Wisdom plot twist) khiến người xem phải sững sờ suy ngẫm.
 5. Câu slogan chốt hạ (Punchline) bằng tiếng Việt và tiếng Anh thật ý nghĩa.
 
-Hãy ưu tiên các chủ đề chạm vào cảm xúc người xem: sự hy sinh thầm lặng, lòng trung thực, không so sánh mình với người khác, sự kiên trì trong bóng tối, và luật nhân quả cuộc đời.`;
+Hãy ưu tiên các chủ đề chạm vào cảm xúc người xem: sự hy sinh thầm lặng, lòng trung thực, không so sánh mình với người khác, sự kiên trì trong bóng tối, và luật nhân quả cuộc đời.
+* Lưu ý quan trọng: Khi phát triển kịch bản và phân cảnh, tuyệt đối không dùng tiền tố "Dẫn chuyện:", độc giả xem tranh tự hiểu được đó là lời dẫn truyện.`;
   };
 
   // Prompt kịch bản đầy đủ cho chatbot bên ngoài
@@ -1095,7 +1116,12 @@ Câu chuyện phải được chia thành một trang truyện tranh dọc (Vert
 6. Panel 10 & 11 (Thông điệp đúc kết): Kết cục ấm áp, sự thanh thản trong tâm hồn.
 7. Câu chốt cuối ảnh (Bottom Punchline): 1 câu danh ngôn tiếng Việt in đậm truyền động lực sâu sắc.
 
-Yêu cầu định dạng: Lời thoại hoàn toàn bằng Tiếng Việt ngắn gọn, súc tích (dưới 12 từ mỗi ô thoại). Xuất kèm Prompt tiếng Anh để vẽ nguyên trang truyện bằng Midjourney / Ideogram.`;
+QUY TẮC BẮT BUỘC VỀ LỜI DẪN & THOẠI TRONG TRANH:
+- TUYỆT ĐỐI KHÔNG thêm chữ "Dẫn chuyện:", "Người dẫn chuyện:", "Lời dẫn:", "Người kể:" vào ô thoại hay ô chú thích. Độc giả đọc truyện tự hiểu được ngữ cảnh, việc ghi chữ "Dẫn chuyện:" làm xấu và thừa thãi khung tranh (Ví dụ: ghi trực tiếp "Năm thứ nhất, mầm xanh vươn mình đón nắng", TUYỆT ĐỐI KHÔNG ghi "Dẫn chuyện: Năm thứ nhất...").
+- Trong bong bóng thoại nhân vật (speech bubbles): Chỉ ghi trực tiếp câu nói của nhân vật, KHÔNG ghi nhãn tên nhân vật như "Bà lão:" hay "Cậu thanh niên:" vào trong hình bong bóng thoại.
+- Lời thoại hoàn toàn bằng Tiếng Việt ngắn gọn, súc tích (dưới 12 từ mỗi ô thoại).
+
+Xuất kèm 1 Prompt tiếng Anh hoàn chỉnh (11 panels, 2 columns, style warm storybook vintage watercolor, --ar 9:16) để vẽ trên Ideogram/Midjourney, trong đó ghi rõ cấm xuất hiện tiền tố "Dẫn chuyện:" hay "Narrator:" trên ảnh.`;
     }
     return `Bạn là một nhà biên kịch truyện tranh ngụ ngôn ngắn (Fable Comic Writer) chuyên sản xuất nội dung cảm động, truyền cảm hứng trên YouTube Shorts & TikTok.
 

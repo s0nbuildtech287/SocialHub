@@ -159,8 +159,14 @@ QUY TẮC BẮT BUỘC (KHÔNG ĐƯỢC LÀM SAI):
    - Panel 10 & 11: Kết cục ấm áp, sự thanh thản trong tâm hồn hoặc cái giá của sự lựa chọn đúng đắn.
 3. LỜI THOẠI HOÀN TOÀN BẰNG TIẾNG VIỆT (VIETNAMESE):
    - Ngắn gọn, mộc mạc, xúc tích (Dưới 12 từ mỗi ô thoại, cực kỳ đắt giá, dễ đọc trên điện thoại).
-   - Đặt tên nhân vật rõ ràng: Ví dụ: "Bà lão: 'Bà trồng cây này không phải cho bà...'", "Cậu bé: 'Nhưng bà đã già rồi!'".
-4. CÂU CHỐT HẠ (BOTTOM PUNCHLINE) BẰNG TIẾNG VIỆT:
+   - Với lời thoại nhân vật đối thoại: Đặt tên nhân vật rõ ràng trong kịch bản (Ví dụ: "Bà lão: 'Bà trồng cây này không phải cho bà...'", "Cậu thanh niên: 'Nhưng bà đã già rồi!'").
+4. QUY TẮC CỰC KỲ QUAN TRỌNG VỀ Ô DẪN CHUYỆN / DÒNG THỜI GIAN (TUYỆT ĐỐI TUÂN THỦ):
+   - TUYỆT ĐỐI KHÔNG thêm chữ "Dẫn chuyện:", "Người dẫn chuyện:", "Lời dẫn:", "Người kể:" vào nội dung ô chữ hay bong bóng thoại.
+   - Khán giả đọc truyện tranh nhìn khung tranh tự khắc hiểu được ô chú thích hoặc câu văn ngắn là lời dẫn/thời gian trôi, việc viết chữ "Dẫn chuyện:" làm thừa thãi và mất thẩm mỹ khung tranh.
+   - Ví dụ ĐÚNG: "Năm thứ nhất, mầm xanh vươn mình đón nắng." (Ghi trực tiếp câu dẫn).
+   - Ví dụ SAI: "Dẫn chuyện: Năm thứ nhất, mầm xanh vươn mình đón nắng." (CẤM ghi chữ "Dẫn chuyện:").
+   - Tương tự với ô thời gian: ghi trực tiếp "Năm thứ nhất...", "Năm thứ năm...", "Năm thứ mười...", không thêm bất kỳ nhãn nào.
+5. CÂU CHỐT HẠ (BOTTOM PUNCHLINE) BẰNG TIẾNG VIỆT:
    - 1 câu danh ngôn/triết lý tiếng Việt cực kỳ đắt giá in ở đáy trang tranh, giúp khán giả ghi nhớ và chia sẻ.
 
 Yêu cầu xuất ra định dạng JSON DUY NHẤT:
@@ -249,6 +255,20 @@ Yêu cầu xuất ra định dạng JSON DUY NHẤT:
       if (text) {
         const parsed = cleanAndParseJson(text);
         if (parsed && (parsed.title || parsed.panels)) {
+          // Tự động loại bỏ chữ "Dẫn chuyện:", "Người dẫn chuyện:", "Lời dẫn:", "Người kể:"
+          if (Array.isArray(parsed.panels)) {
+            parsed.panels = parsed.panels.map(p => {
+              let dial = p.dialogueOrNarration || p.dialogue || '';
+              if (typeof dial === 'string') {
+                dial = dial.replace(/^(dẫn chuyện|người dẫn chuyện|người kể chuyện|người kể|lời dẫn|narrator|narration|caption)\s*:\s*/i, '');
+              }
+              return {
+                ...p,
+                dialogueOrNarration: dial,
+                dialogue: dial
+              };
+            });
+          }
           return parsed;
         }
       }
