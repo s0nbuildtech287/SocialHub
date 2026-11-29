@@ -55,56 +55,84 @@ const CURATED_FABLES = [
       {
         panelNumber: 1,
         title: "Bà cụ gieo mầm",
-        sceneDescription: "Một cụ bà 80 tuổi tóc bạc, đeo kính, mặc áo len tím đang cặm cụi vun đất trồng một cây táo non trong khu vườn nhà.",
-        dialogue: "A woman of eighty was planting an apple tree in her garden.",
-        vietnameseDialogue: "Một bà cụ tám mươi tuổi đang cặm cụi trồng một cây táo non trong vườn."
+        sceneDescription: "Một cụ bà 80 tuổi cặm cụi vun đất trồng cây táo non. Người hàng xóm nhìn qua hàng rào.",
+        dialogue: "Leo: At eighty, planting an apple tree? What a waste of time!",
+        vietnameseDialogue: "Leo: Tám mươi tuổi rồi còn trồng cây táo làm chi? Đúng là uổng phí thời gian!"
       },
       {
         panelNumber: 2,
-        title: "Lời hoài nghi của người hàng xóm",
-        sceneDescription: "Người hàng xóm trung niên đội mũ beret đứng khoanh tay nhìn với vẻ thắc mắc.",
-        dialogue: "Neighbor: 'Apple trees take ten years to bear fruit. Why bother?'",
-        vietnameseDialogue: "Người hàng xóm: 'Cây táo mất mười năm mới có quả. Bà trồng làm chi cho nhọc sức?'"
+        title: "Lời hoài nghi",
+        sceneDescription: "Người hàng xóm khoanh tay nhìn với vẻ nghi ngại.",
+        dialogue: "Leo: You won't live long enough to taste a single fruit, Grandma Martha!",
+        vietnameseDialogue: "Leo: Bà đâu thể sống đủ lâu để nếm một quả nào đâu, bà Martha!"
       },
       {
         panelNumber: 3,
-        title: "Câu trả lời bình thản",
-        sceneDescription: "Bà cụ mỉm cười hiền từ, người hàng xóm tiếp tục hỏi xoáy vào sự hữu hạn của đời người.",
-        dialogue: "Woman: 'I know.'\nNeighbor: 'But you won't live to taste a single apple.'",
-        vietnameseDialogue: "Bà cụ: 'Tôi biết chứ.'\nNgười hàng xóm: 'Nhưng bà đâu thể sống đến ngày nếm quả táo nào.'"
+        title: "Câu trả lời của bà cụ",
+        sceneDescription: "Bà cụ tươi cười tưới nước cho mầm cây non.",
+        dialogue: "Martha: Others planted before me, and I ate. Now it is my turn to give back.",
+        vietnameseDialogue: "Bà Martha: Người đi trước đã trồng cho ta ăn. Giờ là lúc ta trồng lại cho người đi sau."
       },
       {
         panelNumber: 4,
-        title: "Cú lật ngược tư duy (The Wisdom)",
-        sceneDescription: "Bà cụ chống tay lên hông, tươi cười chỉ vào giỏ táo ngọt bên cạnh. Người hàng xóm đứng lặng người suy nghĩ.",
-        dialogue: "Woman: 'I'm eating apples right now—from a tree my grandfather planted. Someone had to go first.'\nThe neighbor stood in silence.",
-        vietnameseDialogue: "Bà cụ: 'Hiện giờ tôi đang ăn táo từ cây ông nội tôi đã trồng. Phải có ai đó đi trước chứ.'\nNgười hàng xóm đứng lặng người suy nghĩ."
+        title: "Sự thắc mắc của người trẻ",
+        sceneDescription: "Người hàng xóm tựa vào hàng rào đầy băn khoăn.",
+        dialogue: "Leo: Why bother with something that brings you no reward today?",
+        vietnameseDialogue: "Leo: Sao phải bận tâm làm việc không mang lại chút lợi lộc nào cho bản thân hôm nay?"
       },
       {
         panelNumber: 5,
-        title: "Dòng thời gian (Year 1, 5, 10)",
-        sceneDescription: "3 khung nhỏ thể hiện dòng chảy thời gian: Năm thứ 1 cây non bé xíu -> Năm thứ 5 cây cao lớn -> Năm thứ 10 cây trĩu quả đỏ rực rỡ.",
-        dialogue: "YEAR 1  •  YEAR 5  •  YEAR 10",
-        vietnameseDialogue: "Năm thứ nhất... Năm thứ năm... Và năm thứ mười."
+        title: "Chân lý cuộc đời",
+        sceneDescription: "Bà cụ nhìn vào mầm cây với ánh mắt hiền từ đầy tình thương.",
+        dialogue: "Martha: True meaning in life is planting trees under whose shade you will never sit.",
+        vietnameseDialogue: "Bà Martha: Ý nghĩa thật sự của cuộc sống là trồng những bóng mát mà chính mình sẽ không bao giờ ngồi dưới đó."
       },
       {
         panelNumber: 6,
-        title: "Lũ trẻ thưởng thức trái ngọt",
-        sceneDescription: "Một nhóm trẻ em thơ ngây đang vui vẻ ăn những quả táo chín mọng, thơm lừng.",
-        dialogue: "No act of goodness is wasted just because you won't see its end.",
-        vietnameseDialogue: "Không một sự tử tế nào là vô ích, chỉ vì bạn chẳng thể tận mắt nhìn thấy hồi kết."
+        title: "Khoảnh khắc thức tỉnh",
+        sceneDescription: "Người hàng xóm đứng lặng người, nụ cười chế giễu dần biến mất.",
+        dialogue: "Leo stood in thoughtful silence as his cynical smirk slowly faded away.",
+        vietnameseDialogue: "Leo lặng người đứng nhìn, nụ cười hoài nghi ban nãy dần tan biến trong tâm trí."
       },
       {
         panelNumber: 7,
-        title: "Hoàng hôn và sự cống hiến",
-        sceneDescription: "Bà cụ đứng nhìn về phía hoàng hôn vàng ấm áp, bình yên và thanh thản.",
-        dialogue: "Most of us only plant what we expect to harvest ourselves. But the most meaningful things in life—the ones that outlast us—are always planted by someone who never asked to be thanked.",
-        vietnameseDialogue: "Phần lớn chúng ta chỉ gieo trồng những gì mình mong thu hoạch. Nhưng những điều ý nghĩa nhất cuộc đời, luôn được gieo bởi người không cầu mong được cảm ơn."
+        title: "Dòng chảy thời gian",
+        sceneDescription: "Cây non qua các mùa mưa nắng, vươn cao lớn mạnh giữa đất trời.",
+        dialogue: "Seasons passed quietly, and the little sapling reached proudly toward the sky.",
+        vietnameseDialogue: "Năm tháng âm thầm trôi qua, mầm cây bé nhỏ vươn mình mạnh mẽ đón ánh bình minh."
+      },
+      {
+        panelNumber: 8,
+        title: "Di sản để lại",
+        sceneDescription: "Bà cụ đã yên nghỉ, nhưng cây táo đã trở thành một cây đại thụ trĩu quả.",
+        dialogue: "Martha rested in peace, but the roots of her kindness ran deep into the earth.",
+        vietnameseDialogue: "Bà Martha đã ra đi thanh thản, nhưng cội rễ lòng tốt của bà đã ăn sâu vào lòng đất mẹ."
+      },
+      {
+        panelNumber: 9,
+        title: "Tiếng cười con trẻ",
+        sceneDescription: "Người hàng xóm nay tóc đã bạc trắng, đứng ngắm lũ trẻ vui vẻ hái táo dưới bóng râm mát rượi.",
+        dialogue: "Years later, gray-haired Leo watched children laugh happily beneath the sweet apple branches.",
+        vietnameseDialogue: "Nhiều năm sau, mái tóc đã điểm bạc, Leo đứng ngắm nhìn lũ trẻ cười đùa rộn rã dưới tán táo sum suê."
+      },
+      {
+        panelNumber: 10,
+        title: "Quả táo trên tay",
+        sceneDescription: "Cận cảnh bàn tay nhăn nheo của Leo nâng niu quả táo đỏ mọng.",
+        dialogue: "Holding a ripe red apple in his aged hand, he finally felt the quiet power of selfless love.",
+        vietnameseDialogue: "Cầm trên tay quả táo chín đỏ mọng, ông nghẹn ngào thấu hiểu sức mạnh kỳ diệu của lòng vị tha."
+      },
+      {
+        panelNumber: 11,
+        title: "Hạt mầm nở hoa",
+        sceneDescription: "Leo mỉm cười cắn miếng táo ngọt, nước mắt rưng rưng vì lòng biết ơn.",
+        dialogue: "Leo: Some seeds only bear the sweetest fruit when we expect nothing in return.",
+        vietnameseDialogue: "Leo: Có những hạt mầm chỉ đơm hoa thơm trái ngọt nhất khi ta gieo đi mà không mong cầu đền đáp."
       }
     ],
-    bottomPunchline: "You don't have to see the end to make a beginning worth something. Someone will eat the fruit you plant today.",
-    vietnamesePunchline: "Bạn không cần thấy hồi kết để khởi đầu có ý nghĩa. Rồi sẽ có người được ăn quả ngọt mà bạn gieo ngày hôm nay.",
-    imagePrompt: `A full-page vertical comic strip, aspect ratio 9:16, warm storybook illustration style, soft digital painting, cozy aesthetic with gentle golden lighting, wholesome European graphic novel style. Arranged in sequential panels from top to bottom with neat white borders. Top header in bold friendly typography: "THE OLD WOMAN AND THE APPLE TREE". Panels show a kind 80-year-old grandmother planting an apple tree, talking to a skeptical neighbor, a time-lapse of the growing apple tree (Year 1, Year 5, Year 10), joyful children eating apples, and a golden sunset view. Clear speech bubbles with readable dialogue. Bottom section features an inspirational quote with a small sprouting seedling illustration: "You don't have to see the end to make a beginning worth something. Someone will eat the fruit you plant today." Masterpiece storytelling art. --ar 9:16 --v 6.1`,
+    bottomPunchline: "We plant tomorrow's shade with today's selfless acts.",
+    vietnamesePunchline: "Chúng ta tạo nên bóng mát cho ngày mai bằng chính những hành động vị tha của ngày hôm nay.",
+    imagePrompt: `A dense 11-panel vertical comic sheet, aspect ratio 9:16, warm storybook illustration style, wholesome European graphic novel aesthetic with gentle golden lighting. Sequential panels showing an 80-year-old grandmother Martha planting an apple tree, skeptical young neighbor Leo questioning her, seasonal growth of the tree, Martha resting in peace, gray-haired Leo watching children laugh under the giant apple tree, holding a red apple in tears of gratitude. Clear speech bubbles. Bottom quote: "We plant tomorrow's shade with today's selfless acts." --ar 9:16 --v 6.1`,
     bgm: "Idea 10 - Gibran Alcocer (Emotional Nostalgic Piano)"
   },
   {
@@ -116,57 +144,85 @@ const CURATED_FABLES = [
     panels: [
       {
         panelNumber: 1,
-        title: "Cậu học trò tìm đến người thầy",
-        sceneDescription: "Một cậu bé học việc bước vào xưởng gốm ấm áp, hỏi người nghệ nhân già râu bạc với ánh mắt ngưỡng mộ.",
-        dialogue: "This is a story about a man who failed 1,000 times.\nA young student once visited a master potter and asked: 'How did you become so skilled?'",
-        vietnameseDialogue: "Cậu học trò tìm đến người thợ gốm già và hỏi: 'Thưa thầy, làm sao thầy đạt được tay nghề giỏi như vậy?'"
+        title: "Lời thắc mắc của học trò",
+        sceneDescription: "Một cậu bé học việc bước vào xưởng gốm ấm áp, hỏi người nghệ nhân già.",
+        dialogue: "Student: Master, how did you become so exceptionally skilled at making pottery?",
+        vietnameseDialogue: "Cậu học trò: Thưa thầy, làm sao thầy đạt được kỹ năng làm gốm điêu luyện đến nhường này?"
       },
       {
         panelNumber: 2,
-        title: "Góc tối của những thất bại",
-        sceneDescription: "Người thầy chỉ vào góc xưởng chất đầy những bình gốm nứt, mẻ, biến dạng.",
-        dialogue: "The old man pointed to a corner of the workshop—piled high with broken, cracked, uneven pots.\nStudent: 'But those are all failures.'",
-        vietnameseDialogue: "Người thợ già chỉ vào góc xưởng chất đầy những bình gốm vỡ vụn.\nCậu bé: 'Nhưng đó toàn là đồ hỏng mà thầy.'"
+        title: "Góc tối của những mảnh vỡ",
+        sceneDescription: "Người thầy chỉ vào góc xưởng chất đầy những bình gốm nứt, mẻ, vỡ vụn.",
+        dialogue: "The master silently pointed to a forgotten corner piled high with broken ceramic shards.",
+        vietnameseDialogue: "Người thầy già lặng lẽ chỉ tay về một góc xưởng chất đầy những mảnh gốm nứt vỡ."
       },
       {
         panelNumber: 3,
-        title: "Đó là những bài học",
-        sceneDescription: "Người thợ già mỉm cười đôn hậu.",
-        dialogue: "'No,' the potter smiled. 'Those are all lessons.'",
-        vietnameseDialogue: "'Không,' người thợ gốm mỉm cười. 'Đó toàn là những bài học đấy con ạ.'"
+        title: "Sự thất vọng ngây thơ",
+        sceneDescription: "Cậu bé nhìn đống mảnh vỡ với vẻ ngỡ ngàng.",
+        dialogue: "Student: But master, those are all ruined pieces and terrible failures!",
+        vietnameseDialogue: "Cậu học trò: Nhưng thưa thầy, đó toàn là những mảnh vỡ nứt mẻ và thất bại tồi tệ mà!"
       },
       {
         panelNumber: 4,
-        title: "Bản chất của kỹ năng",
-        sceneDescription: "Ông giơ lên chiếc bát gốm tròn trịa, láng mịn không một tì vết.",
-        dialogue: "'The hands that made those pots are the same hands that made this one.'",
-        vietnameseDialogue: "'Đôi bàn tay làm hỏng những chiếc bình kia, cũng chính là đôi bàn tay làm nên chiếc bát này.'"
+        title: "Một nghìn bài học",
+        sceneDescription: "Người thợ già mỉm cười đôn hậu và điềm tĩnh.",
+        dialogue: "Master: No, my child. Those are not failures, those are one thousand precious lessons.",
+        vietnameseDialogue: "Người thầy: Không phải đâu con. Đó không phải là thất bại, đó là một nghìn bài học vô giá."
       },
       {
         panelNumber: 5,
-        title: "Hơi ấm từ lò nung",
-        sceneDescription: "Ông trao chiếc bát vào tay cậu bé, khói ấm bốc lên nhẹ nhàng.",
-        dialogue: "He placed a perfect bowl in the student's hands. Still warm from the kiln.",
-        vietnameseDialogue: "Ông đặt chiếc bát gốm hoàn hảo còn ấm hơi lửa vào tay cậu học trò."
+        title: "Bản chất đôi bàn tay",
+        sceneDescription: "Người thầy giơ đôi bàn tay chai sạn phủ đầy đất sét.",
+        dialogue: "Master: The clumsy hands that broke those pots are the very hands that shape this masterpiece.",
+        vietnameseDialogue: "Người thầy: Đôi bàn tay vụng về từng làm vỡ những chiếc bình kia, cũng chính là đôi tay nhào nặn nên tuyệt tác này."
       },
       {
         panelNumber: 6,
-        title: "Mặt sau của thành công",
-        sceneDescription: "Khung đối lập: Chiếc bát hoàn hảo được trưng bày đối lập với đống vỡ vụn bị giấu kín.",
-        dialogue: "We celebrate the perfect bowl. We hide the broken ones. But the broken ones are the whole story.",
-        vietnameseDialogue: "Người đời thường ngợi ca chiếc bát hoàn hảo và giấu đi những mảnh vỡ. Nhưng mảnh vỡ mới là toàn bộ câu chuyện."
+        title: "Khoảnh khắc suy ngẫm",
+        sceneDescription: "Cậu học trò đứng lặng im bên bàn xoay, nhìn ngắm từng vết tích thời gian trên tay thầy.",
+        dialogue: "The student stood quietly beside the wheel, deeply moved by the master's humble words.",
+        vietnameseDialogue: "Cậu học trò đứng lặng im bên bàn xoay, trong lòng dâng lên sự thấu hiểu sâu sắc."
       },
       {
         panelNumber: 7,
-        title: "Đúc kết cho người đang nỗ lực",
-        sceneDescription: "Cậu bé ngồi trước đống đất sét, ánh lửa lò nung chiếu rọi gương mặt đầy quyết tâm.",
-        dialogue: "Every skill you admire in someone else was built on a pile of quiet failures they never showed you.",
-        vietnameseDialogue: "Mọi kỹ năng phi thường bạn ngưỡng mộ ở người khác đều được dựng xây từ hàng nghìn thất bại thầm lặng."
+        title: "Chiếc bát ấm hơi lò",
+        sceneDescription: "Người thầy đặt chiếc bát gốm hoàn hảo vào tay cậu bé.",
+        dialogue: "The potter placed a warm, flawless bowl gently into the boy's trembling hands.",
+        vietnameseDialogue: "Người thợ gốm dịu dàng đặt chiếc bát tròn trịa, còn ấm hơi lò nung vào bàn tay cậu bé."
+      },
+      {
+        panelNumber: 8,
+        title: "Mặt sau của sự ca tụng",
+        sceneDescription: "Ánh lửa bập bùng chiếu lên chiếc bát trưng bày và đống vỡ trong bóng tối.",
+        dialogue: "Master: The world only praises the perfect vessel, ignoring the dark pile in the shadows.",
+        vietnameseDialogue: "Người thầy: Người đời chỉ mải mê ca tụng chiếc bình hoàn hảo, mà lãng quên đống mảnh vỡ ẩn sâu trong bóng tối."
+      },
+      {
+        panelNumber: 9,
+        title: "Quyết tâm của người trẻ",
+        sceneDescription: "Cậu học trò xắn cao tay áo, ánh mắt rực sáng đầy nhiệt huyết.",
+        dialogue: "The young apprentice rolled up his sleeves, his eyes glowing with renewed determination.",
+        vietnameseDialogue: "Cậu học trò xắn cao tay áo, ánh mắt bừng sáng ngọn lửa quyết tâm học hỏi."
+      },
+      {
+        panelNumber: 10,
+        title: "Thất bại thầm lặng",
+        sceneDescription: "Người thầy vỗ vai học trò truyền lại ngọn lửa đam mê.",
+        dialogue: "Master: Every craft you admire was built upon countless quiet defeats no one ever saw.",
+        vietnameseDialogue: "Người thầy: Mọi đỉnh cao bạn ngưỡng mộ đều được đắp xây từ vô số thất bại thầm lặng mà không ai từng thấy."
+      },
+      {
+        panelNumber: 11,
+        title: "Sẵn sàng đón nhận thử thách",
+        sceneDescription: "Cậu bé bắt đầu xoay bàn gốm, nở nụ cười tự tin.",
+        dialogue: "Student: I am ready to embrace every broken piece until my hands master the clay.",
+        vietnameseDialogue: "Cậu học trò: Con đã sẵn sàng đón nhận mọi mảnh vỡ, cho đến khi đôi tay này thực sự thuần phục đất sét."
       }
     ],
-    bottomPunchline: "You are not behind. You are mid-pile. Keep throwing.",
-    vietnamesePunchline: "Bạn không hề chậm trễ. Bạn chỉ đang ở giữa đống mảnh vỡ bài học. Hãy kiên trì tiến lên.",
-    imagePrompt: `A full-page vertical comic strip, aspect ratio 9:16, warm storybook illustration style, soft digital painting, cozy aesthetic with gentle golden lighting, reminiscent of modern graphic novels. Sequential panels reading from top to bottom with neat white borders. Top header in bold typography: "THE POTTER'S HANDS". Panels show an old kind master potter with glasses and a young boy in a pottery workshop with piles of broken cracked pots and one glowing perfect bowl. Clear speech bubbles with dialogue. Bottom quote: "You are not behind. You are mid-pile. Keep throwing." Warm fireplace lighting, emotional atmosphere. --ar 9:16 --v 6.1`,
+    bottomPunchline: "You are not falling behind. You are just in the middle of your lessons. Keep throwing.",
+    vietnamesePunchline: "Bạn không hề chậm trễ hay thụt lùi. Bạn chỉ đang tích lũy những bài học của mình. Hãy kiên trì tiến lên.",
+    imagePrompt: `A dense 11-panel vertical comic sheet, aspect ratio 9:16, warm storybook illustration style, cozy workshop aesthetic with gentle golden fireplace lighting. Sequential panels showing an old kind master potter and a young student, piles of broken pots, the lesson of 1000 failures, handing over a warm perfect bowl, and the boy working with confidence. Clear speech bubbles. Bottom quote: "You are not falling behind. You are just in the middle of your lessons. Keep throwing." --ar 9:16 --v 6.1`,
     bgm: "Experience - Ludovico Einaudi (Inspiring Crescendo Piano)"
   },
   {
@@ -626,7 +682,7 @@ export default function YouTubeComicStudioTab({ onNavigate }) {
           { panelNumber: 3, title: 'Đối thoại', speaker: 'charA', text: 'Cây sồi trăm năm cần thời gian bén rễ sâu trong lòng đất.' },
           { panelNumber: 4, title: 'Phản biện', speaker: 'charB', text: 'Nhưng ngoài kia ai cũng đang chạy rất nhanh.' },
           { panelNumber: 5, title: 'Trí tuệ', speaker: 'charA', text: 'Chạy nhanh mà lạc hướng thì đích đến chỉ là sự mệt mỏi.' },
-          { panelNumber: 6, title: 'Lặng im', speaker: 'charB', text: '' },
+          { panelNumber: 6, title: 'Thức tỉnh', speaker: 'charB', text: 'Chàng trai lặng người suy ngẫm, nhận ra chân lý giản dị nhưng sâu xa.' },
           { panelNumber: 7, title: 'Năm 1', speaker: 'charA', text: 'Năm tháng đi qua sẽ chứng minh giá trị của sự kiên định.' },
           { panelNumber: 8, title: 'Năm 5', speaker: 'charB', text: 'Tôi bắt đầu hiểu ra bài học của sự tĩnh lặng.' },
           { panelNumber: 9, title: 'Năm 10', speaker: 'charA', text: 'Mỗi ngày tích lũy một chút chính là con đường vững chắc nhất.' },
@@ -640,7 +696,7 @@ export default function YouTubeComicStudioTab({ onNavigate }) {
           { panelNumber: 3, title: 'Wisdom', speaker: 'charA', text: 'A great oak takes decades to quietly root deep into the earth.' },
           { panelNumber: 4, title: 'Debate', speaker: 'charB', text: 'But everyone around me seems to be moving so fast.' },
           { panelNumber: 5, title: 'Truth', speaker: 'charA', text: 'Moving fast in the wrong direction only leads to exhaustion.' },
-          { panelNumber: 6, title: 'Silence', speaker: 'charB', text: '' },
+          { panelNumber: 6, title: 'Awakening', speaker: 'charB', text: 'He stood in thoughtful silence, deeply touched by the timeless truth.' },
           { panelNumber: 7, title: 'Year 1', speaker: 'charA', text: 'Quiet persistence always outlasts fleeting hype.' },
           { panelNumber: 8, title: 'Year 5', speaker: 'charB', text: 'I think I finally understand the true value of patience.' },
           { panelNumber: 9, title: 'Year 10', speaker: 'charA', text: 'Small steady steps each day build an unshakable future.' },
@@ -667,7 +723,8 @@ export default function YouTubeComicStudioTab({ onNavigate }) {
         speaker = 'narrator';
       } else if (
         low.includes('maya:') || low.includes('woman:') || low.includes('girl:') || low.includes('mother:') ||
-        low.includes('bà lão:') || low.includes('bà cụ:') || low.includes('cô bé:') || low.includes('cô gái:') || low.includes('người mẹ:') ||
+        low.includes('martha:') || low.includes('grandma:') ||
+        low.includes('bà lão:') || low.includes('bà cụ:') || low.includes('bà martha:') || low.includes('cô bé:') || low.includes('cô gái:') || low.includes('người mẹ:') ||
         low.includes('nữ:') || low.includes('chị:') || low.includes('em gái:')
       ) {
         speaker = 'charB';
@@ -685,6 +742,16 @@ export default function YouTubeComicStudioTab({ onNavigate }) {
       let cleanText = (raw || '').replace(/^[^:]+:\s*/, '');
       // Loại bỏ toàn bộ phần trong ngoặc đơn (...) hoặc ngoặc vuông [...]
       cleanText = cleanText.replace(/\(.*?\)/g, '').replace(/\[.*?\]/g, '').replace(/["'“”]/g, '').trim();
+
+      // Nếu cleanText rỗng, tự động lấy mô tả cảnh hoặc câu diễn đạt triết lý để không bị câm
+      if (!cleanText && (p.sceneDescription || p.title)) {
+        cleanText = (p.sceneDescription || p.title).replace(/\(.*?\)/g, '').replace(/\[.*?\]/g, '').replace(/["'“”]/g, '').trim();
+      }
+      if (!cleanText) {
+        cleanText = isVi
+          ? 'Khoảnh khắc lặng im để suy ngẫm về bài học sâu sắc của cuộc đời.'
+          : 'A quiet moment to reflect upon the deeper truth of life.';
+      }
 
       return {
         panelNumber: p.panelNumber || (idx + 1),

@@ -177,9 +177,31 @@ def render_sync_video(config):
     try:
         # 1. PROCESS AUDIO
         if audio_mode == 'ai_voice' and edge_tts is not None:
-            # If panel_dialogues is empty or smaller than scenes, auto-fallback to meaningful dialogue
+            is_vi = any('vi-VN' in str(v) for v in voice_cast.values())
+            if not is_vi and panel_dialogues:
+                is_vi = any(
+                    bool(re.search(r'[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]', str(d.get('text', '')), re.IGNORECASE))
+                    for d in panel_dialogues
+                )
+
+            vi_story_fillers = [
+                "Thời gian lặng lẽ trôi qua, hạt mầm năm xưa nay đã bắt đầu bén rễ sâu trong lòng đất.",
+                "Chàng trai lặng người suy ngẫm, nhận ra chân lý giản dị nhưng sâu xa của cuộc đời.",
+                "Những năm tháng trôi qua minh chứng cho giá trị của sự kiên định bền bỉ.",
+                "Tán cây năm xưa nay đã vươn cao, che chở bóng mát cho từng bước chân người qua đường.",
+                "Những nụ cười rạng rỡ của người đi sau chính là phần thưởng vô giá nhất.",
+                "Mọi hành động tử tế trao đi hôm nay đều để lại bài học ấm áp cho muôn đời sau."
+            ]
+            en_story_fillers = [
+                "Time quietly passes as the roots grow deeper and stronger through the seasons.",
+                "He stood in thoughtful silence, deeply touched by the timeless truth.",
+                "Years of quiet dedication slowly transform into an enduring legacy.",
+                "The lush shade of the tree now offers shelter to future generations.",
+                "Joyful smiles and peaceful hearts become the greatest reward of all.",
+                "Every selfless seed sown with love continues to bloom for centuries to come."
+            ]
+
             if not panel_dialogues or len(panel_dialogues) == 0:
-                is_vi = any('vi-VN' in str(v) for v in voice_cast.values())
                 if is_vi:
                     default_texts = [
                         ("charA", "Này bạn, bạn đang vội vã đi tìm điều gì thế?"),
@@ -187,7 +209,7 @@ def render_sync_video(config):
                         ("charA", "Cây sồi trăm năm cần thời gian bén rễ sâu trong lòng đất."),
                         ("charB", "Nhưng ngoài kia ai cũng đang chạy rất nhanh."),
                         ("charA", "Chạy nhanh mà lạc hướng thì đích đến chỉ là sự mệt mỏi."),
-                        ("charB", ""),
+                        ("charB", "Chàng trai lặng người suy ngẫm, nhận ra chân lý giản dị nhưng sâu xa."),
                         ("charA", "Năm tháng đi qua sẽ chứng minh giá trị của sự kiên định."),
                         ("charB", "Tôi bắt đầu hiểu ra bài học của sự tĩnh lặng."),
                         ("charA", "Mỗi ngày tích lũy một chút chính là con đường vững chắc nhất."),
@@ -201,7 +223,7 @@ def render_sync_video(config):
                         ("charA", "A great oak takes decades to quietly root deep into the earth."),
                         ("charB", "But everyone around me seems to be moving so fast."),
                         ("charA", "Moving fast in the wrong direction only leads to exhaustion."),
-                        ("charB", ""),
+                        ("charB", "He stood in thoughtful silence, deeply touched by the truth."),
                         ("charA", "Quiet persistence always outlasts fleeting hype."),
                         ("charB", "I think I finally understand the true value of patience."),
                         ("charA", "Small steady steps each day build an unshakable future."),
@@ -213,7 +235,40 @@ def render_sync_video(config):
                     for i in range(total_scenes)
                 ]
             else:
-                dialogues_to_use = panel_dialogues
+                # Intelligently align panel dialogues with detected total_scenes
+                # Ensure the last scene ALWAYS reads the punchline quote, and every intermediate panel has full voice
+                if len(panel_dialogues) < total_scenes:
+                    # Separate comic panel dialogues and footer quote
+                    last_item = panel_dialogues[-1]
+                    is_punchline = (
+                        last_item.get('speaker') == 'narrator' or
+                        'quote' in str(last_item.get('title', '')).lower() or
+                        'chốt' in str(last_item.get('title', '')).lower() or
+                        len(panel_dialogues) >= 7
+                    )
+                    if is_punchline and len(panel_dialogues) > 1:
+                        footer_dia = last_item
+                        story_dias = list(panel_dialogues[:-1])
+                    else:
+                        footer_dia = {
+                            "speaker": "narrator",
+                            "text": "Bình an trong tâm chính là khởi đầu của mọi kỳ tích." if is_vi else "True strength begins with stillness of the mind."
+                        }
+                        story_dias = list(panel_dialogues)
+
+                    # Fill missing panels up to total_scenes - 1
+                    needed_fillers = (total_scenes - 1) - len(story_dias)
+                    for f_idx in range(needed_fillers):
+                        filler_text = vi_story_fillers[f_idx % len(vi_story_fillers)] if is_vi else en_story_fillers[f_idx % len(en_story_fillers)]
+                        story_dias.append({
+                            "speaker": "narrator",
+                            "text": filler_text,
+                            "title": f"Chuyển cảnh {len(story_dias) + 1}"
+                        })
+
+                    dialogues_to_use = story_dias + [footer_dia]
+                else:
+                    dialogues_to_use = panel_dialogues
 
             # Generate per-scene TTS audio (khớp 1-1 với từng ô truyện và quote)
             scene_durations = []
@@ -231,22 +286,26 @@ def render_sync_video(config):
                 dia = dialogues_to_use[s_idx] if s_idx < len(dialogues_to_use) else {}
                 text = dia.get('text', '').strip()
                 speaker = dia.get('speaker', 'narrator')
-                voice = voice_cast.get(speaker, voice_cast.get('narrator', 'en-US-ChristopherNeural'))
+                voice = voice_cast.get(speaker, voice_cast.get('narrator', 'vi-VN-NamMinhNeural' if is_vi else 'en-US-ChristopherNeural'))
 
                 # Clean text: remove stage directions, translations, or parenthetical commentary
                 text = re.sub(r'\(.*?\)', '', text)
                 text = re.sub(r'\[.*?\]', '', text)
                 text = text.replace('"', '').replace("'", '').replace('“', '').replace('”', '').strip()
 
+                # If text is empty, auto-generate meaningful narrative line so NO PANEL IS LEFT SILENT
                 if not text:
-                    # Pure silence for reflective moment without AI speaking strange placeholder words
-                    cmd_silence = [ffmpeg_exe, '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', '2.2', '-c:a', 'libmp3lame', clip_p]
-                    subprocess.run(cmd_silence, check=True, stderr=subprocess.DEVNULL)
-                else:
-                    # If Character A and B share the same voice (e.g. 2 males), slightly shift speed/rate so they sound like 2 distinct people
-                    rate = '-2%'
-                    if speaker == 'charB' and voice_cast.get('charA') == voice_cast.get('charB'):
-                        rate = '+6%'
+                    if s_idx == total_scenes - 1:
+                        text = "Gieo hạt hôm nay là để tạo nên bóng mát cho muôn đời sau." if is_vi else "We plant tomorrow's shade with today's selfless acts."
+                    else:
+                        text = vi_story_fillers[s_idx % len(vi_story_fillers)] if is_vi else en_story_fillers[s_idx % len(en_story_fillers)]
+                    speaker = 'narrator'
+                    voice = voice_cast.get('narrator', voice_cast.get('charA', 'vi-VN-NamMinhNeural' if is_vi else 'en-US-ChristopherNeural'))
+
+                # If Character A and B share the same voice (e.g. 2 males), slightly shift speed/rate so they sound like 2 distinct people
+                rate = '-2%'
+                if speaker == 'charB' and voice_cast.get('charA') == voice_cast.get('charB'):
+                    rate = '+6%'
 
                     voice_to_use = voice
                     is_vi_old_male = (voice == 'vi-VN-NamMinhOld')
