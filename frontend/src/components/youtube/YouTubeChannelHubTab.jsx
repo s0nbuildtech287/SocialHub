@@ -107,6 +107,21 @@ export default function YouTubeChannelHubTab({
         if (res.data.channels) {
           setAllYtChannels(res.data.channels);
         }
+      } else if (res.data?.success && res.data.activeChannel) {
+        const act = res.data.activeChannel;
+        setChannel({
+          ...act,
+          title: act.name || act.title,
+          statistics: {
+            subscriberCount: act.subscriberCount || 0,
+            viewCount: act.viewCount || 0,
+            videoCount: act.videoCount || 0
+          }
+        });
+        setRecentVideos(act.cachedVideos || []);
+        if (res.data.channels) {
+          setAllYtChannels(res.data.channels);
+        }
       }
     } catch (err) {
       console.log('Chưa kết nối YouTube hoặc lỗi lấy dữ liệu:', err.message);

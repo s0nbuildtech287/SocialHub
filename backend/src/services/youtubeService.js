@@ -183,23 +183,15 @@ export async function getYoutubeChannelData(channelId = null) {
     oauth2Client.setCredentials(ytChannel.tokens);
     const youtube = google.youtube({ version: 'v3', auth: oauth2Client });
 
-    const [channelRes, videosRes] = await Promise.all([
-      youtube.channels.list({
-        part: ['snippet', 'statistics', 'contentDetails'],
-        id: [ytChannel.channelId || ytChannel.id.replace('yt_', '')]
-      }),
-      youtube.search.list({
-        part: ['snippet'],
-        channelId: ytChannel.channelId || ytChannel.id.replace('yt_', ''),
-        maxResults: 12,
-        order: 'date',
-        type: ['video']
-      })
-    ]);
+    // Chỉ gọi channels.list (tốn đúng 1 quota unit, không dùng search.list tốn 100 quota units)
+    const channelRes = await youtube.channels.list({
+      part: ['snippet', 'statistics', 'contentDetails'],
+      id: [ytChannel.channelId || ytChannel.id.replace('yt_', '')]
+    });
 
     const ch = channelRes.data.items?.[0];
 
-    // 1. Thử lấy từ playlist uploads để có video ngay lập tức (không trễ index tìm kiếm)
+    // 1. Lấy video mới nhất từ playlist uploads (tốn đúng 1 quota unit, video hiện ngay lập tức không bị trễ)
     let recentVideos = [];
     const uploadsPlaylistId = ch?.contentDetails?.relatedPlaylists?.uploads;
     if (uploadsPlaylistId) {
@@ -233,27 +225,38 @@ export async function getYoutubeChannelData(channelId = null) {
       }
     }
 
-    // 2. Dự phòng: nếu playlist rỗng thì lấy từ kết quả search
-    if (recentVideos.length === 0 && videosRes.data.items?.length > 0) {
-      recentVideos = (videosRes.data.items || []).map(v => {
-        const vidId = v.id?.videoId || v.id;
-        const snippet = v.snippet || {};
-        const thumb = snippet.thumbnails?.high?.url 
-          || snippet.thumbnails?.medium?.url 
-          || snippet.thumbnails?.default?.url 
-          || (vidId ? `https://i.ytimg.com/vi/${vidId}/hqdefault.jpg` : null);
+    // 2. Dự phòng: chỉ gọi search nếu playlist uploads rỗng và bọc riêng trong try/catch
+    if (recentVideos.length === 0) {
+      try {
+        const videosRes = await youtube.search.list({
+          part: ['snippet'],
+          channelId: ytChannel.channelId || ytChannel.id.replace('yt_', ''),
+          maxResults: 12,
+          order: 'date',
+          type: ['video']
+        });
+        recentVideos = (videosRes.data.items || []).map(v => {
+          const vidId = v.id?.videoId || v.id;
+          const snippet = v.snippet || {};
+          const thumb = snippet.thumbnails?.high?.url 
+            || snippet.thumbnails?.medium?.url 
+            || snippet.thumbnails?.default?.url 
+            || (vidId ? `https://i.ytimg.com/vi/${vidId}/hqdefault.jpg` : null);
 
-        return {
-          id: vidId,
-          title: snippet.title || 'YouTube Shorts',
-          description: snippet.description || '',
-          publishedAt: snippet.publishedAt || new Date().toISOString(),
-          thumbnail: thumb,
-          thumbnails: snippet.thumbnails,
-          snippet: snippet,
-          shortsUrl: `https://www.youtube.com/shorts/${vidId}`
-        };
-      });
+          return {
+            id: vidId,
+            title: snippet.title || 'YouTube Shorts',
+            description: snippet.description || '',
+            publishedAt: snippet.publishedAt || new Date().toISOString(),
+            thumbnail: thumb,
+            thumbnails: snippet.thumbnails,
+            snippet: snippet,
+            shortsUrl: `https://www.youtube.com/shorts/${vidId}`
+          };
+        });
+      } catch (searchErr) {
+        console.warn('Lưu ý: Search quota YouTube không khả dụng:', searchErr.message);
+      }
     }
 
     // 3. Lấy thông tin thống kê chi tiết realtime (lượt xem, like, comment) cho từng video từ YouTube Data API
@@ -344,6 +347,9 @@ export async function getYoutubeChannelData(channelId = null) {
     ytChannel.viewCount = channelData.viewCount;
     ytChannel.videoCount = channelData.videoCount;
     if (freshAvatar) ytChannel.avatar = freshAvatar;
+    if (recentVideos.length > 0) {
+      ytChannel.cachedVideos = recentVideos;
+    }
     if (db.addOrUpdateChannel) {
       db.addOrUpdateChannel(ytChannel);
     }
@@ -354,6 +360,26 @@ export async function getYoutubeChannelData(channelId = null) {
     };
   } catch (err) {
     console.error('Lỗi lấy dữ liệu kênh YouTube:', err.message);
+    if (ytChannel) {
+      return {
+        channel: {
+          id: ytChannel.id,
+          title: ytChannel.name || ytChannel.title,
+          description: ytChannel.description || '',
+          avatar: ytChannel.avatar,
+          subscriberCount: ytChannel.subscriberCount || 0,
+          viewCount: ytChannel.viewCount || 0,
+          videoCount: ytChannel.videoCount || 0,
+          statistics: {
+            subscriberCount: ytChannel.subscriberCount || 0,
+            viewCount: ytChannel.viewCount || 0,
+            videoCount: ytChannel.videoCount || 0,
+          }
+        },
+        recentVideos: ytChannel.cachedVideos || [],
+        isCached: true
+      };
+    }
     return null;
   }
 }
