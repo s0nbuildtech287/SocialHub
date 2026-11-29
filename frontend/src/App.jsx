@@ -13,6 +13,7 @@ import FacebookAnalyticsTab from './components/facebook/FacebookAnalyticsTab';
 import AffiliateHubTab from './components/affiliate/AffiliateHubTab';
 import YouTubeComicStudioTab from './components/youtube/YouTubeComicStudioTab';
 import YouTubeChannelHubTab from './components/youtube/YouTubeChannelHubTab';
+import SocialNotepadTab from './components/notes/SocialNotepadTab';
 import PlaceholderPage from './components/common/PlaceholderPage';
 import { findModuleById } from './config/platformRegistry';
 
@@ -176,6 +177,14 @@ export default function App() {
         />
       )}
 
+      {/* 5.1.2 Facebook: Sổ Tay Ghi Chú Cá Nhân Tự Do */}
+      {currentRoute === 'facebook-notes' && (
+        <SocialNotepadTab
+          platform="facebook"
+          onNavigate={(routeId) => setCurrentRoute(routeId)}
+        />
+      )}
+
       {/* 5.2 YouTube: Trung Tâm Kênh & Thống Kê Tổng Hợp */}
       {(currentRoute === 'youtube-channel' || currentRoute === 'youtube-shorts') && (
         <YouTubeChannelHubTab 
@@ -190,6 +199,14 @@ export default function App() {
       {/* 5.3 YouTube: Xưởng Truyện Tranh Shorts AI */}
       {currentRoute === 'youtube-comic-studio' && (
         <YouTubeComicStudioTab onNavigate={(routeId) => setCurrentRoute(routeId)} />
+      )}
+
+      {/* 5.3.2 YouTube: Sổ Tay Ghi Chú Cá Nhân Tự Do */}
+      {currentRoute === 'youtube-notes' && (
+        <SocialNotepadTab
+          platform="youtube"
+          onNavigate={(routeId) => setCurrentRoute(routeId)}
+        />
       )}
 
       {/* 6. Quản lý Kênh & Token */}

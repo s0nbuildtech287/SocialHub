@@ -905,6 +905,77 @@ cron.schedule('* * * * *', async () => {
   }
 });
 
+// 6. SỔ TAY GHI CHÚ TỰ DO & NHẬT KÝ ĐĂNG BÀI (Personal Freestyle Notes)
+app.get('/api/notes', (req, res) => {
+  try {
+    const { platform } = req.query;
+    const notes = db.getNotes(platform);
+    res.json({ success: true, notes });
+  } catch (err) {
+    console.error('Lỗi lấy danh sách ghi chú:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/notes', (req, res) => {
+  try {
+    const { title, content, platform, date, postUrl, tags, status, isPinned } = req.body;
+    if (!title && !content) {
+      return res.status(400).json({ error: 'Vui lòng nhập tiêu đề hoặc nội dung ghi chú' });
+    }
+    const note = db.addNote({
+      title,
+      content,
+      platform,
+      date,
+      postUrl,
+      tags,
+      status,
+      isPinned
+    });
+    res.json({ success: true, note });
+  } catch (err) {
+    console.error('Lỗi tạo ghi chú mới:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/notes/:id', (req, res) => {
+  try {
+    const updated = db.updateNote(req.params.id, req.body);
+    if (!updated) {
+      return res.status(404).json({ error: 'Không tìm thấy ghi chú' });
+    }
+    res.json({ success: true, note: updated });
+  } catch (err) {
+    console.error('Lỗi cập nhật ghi chú:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/notes/:id', (req, res) => {
+  try {
+    const remaining = db.deleteNote(req.params.id);
+    res.json({ success: true, remaining });
+  } catch (err) {
+    console.error('Lỗi xóa ghi chú:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.patch('/api/notes/:id/pin', (req, res) => {
+  try {
+    const note = db.togglePinNote(req.params.id);
+    if (!note) {
+      return res.status(404).json({ error: 'Không tìm thấy ghi chú' });
+    }
+    res.json({ success: true, note });
+  } catch (err) {
+    console.error('Lỗi ghim ghi chú:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`SocialHub Multi-Channel Server running on http://localhost:${PORT}`);

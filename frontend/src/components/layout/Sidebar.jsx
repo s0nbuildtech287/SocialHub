@@ -21,7 +21,8 @@ import {
   ExternalLink,
   Info,
   Newspaper,
-  BarChart3
+  BarChart3,
+  StickyNote
 } from 'lucide-react';
 import { PLATFORM_REGISTRY } from '../../config/platformRegistry';
 import ChannelSwitcher from './ChannelSwitcher';
@@ -45,7 +46,8 @@ const ICON_MAP = {
   Share2,
   Images,
   Newspaper,
-  BarChart3
+  BarChart3,
+  StickyNote
 };
 
 export default function Sidebar({ 

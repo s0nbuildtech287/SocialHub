@@ -17,6 +17,7 @@ const settingsFile = path.join(dataDir, 'settings.json');
 const mediaFile = path.join(dataDir, 'media.json');
 const affiliateFile = path.join(dataDir, 'affiliate.json');
 const affiliateOrdersFile = path.join(dataDir, 'affiliate_orders.json');
+const notesFile = path.join(dataDir, 'notes.json');
 
 function readFile(file, defaultValue = []) {
   try {
@@ -333,5 +334,94 @@ export const db = {
     }
     writeFile(affiliateOrdersFile, list);
     return list;
+  },
+
+  // Sổ tay Ghi chú Cá nhân & Nhật ký Đăng bài (Personal Freestyle Notepad)
+  getNotes: (platform = null) => {
+    let list = readFile(notesFile, null);
+    if (!list) {
+      list = [
+        {
+          id: 'note_demo_yt_1',
+          platform: 'youtube',
+          date: '29/11/2026',
+          title: 'Đã đăng video Shorts: Làm sao để nở hoa khi xung quanh toàn sỏi đá?',
+          content: 'Hôm nay đăng video shorts truyện tranh ngụ ngôn 50s về nghị lực vươn lên.\nChủ đề: Nghị lực & bài học cuộc sống.\nKết quả ban đầu: Giọng đọc truyền cảm, hình ảnh nét 1080x1920.',
+          postUrl: 'https://youtube.com/shorts/sample',
+          tags: ['Đã Đăng', 'Shorts', 'Nghị Lực'],
+          status: 'published',
+          isPinned: true,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        },
+        {
+          id: 'note_demo_fb_1',
+          platform: 'facebook',
+          date: '29/11/2026',
+          title: 'Kế hoạch đăng Reels câu chuyện Người Thợ Gốm',
+          content: 'Chuẩn bị đăng video Reels về 1.000 lần thất bại của người thợ gốm.\nKhung giờ dự kiến: 20h00 tối nay.\nKèm link affiliate đồ gốm trang trí.',
+          postUrl: '',
+          tags: ['Kế Hoạch', 'Reels', 'Truyền Cảm Hứng'],
+          status: 'idea',
+          isPinned: false,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        }
+      ];
+      writeFile(notesFile, list);
+    }
+    if (platform && platform !== 'all') {
+      return list.filter((n) => n.platform === platform || n.platform === 'all');
+    }
+    return list;
+  },
+  addNote: (noteData) => {
+    const list = readFile(notesFile, []);
+    const newNote = {
+      id: noteData.id || `note_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      platform: noteData.platform || 'all', // 'facebook' | 'youtube' | 'all'
+      date: noteData.date || new Date().toLocaleDateString('vi-VN'),
+      title: noteData.title || 'Ghi chú mới',
+      content: noteData.content || '',
+      postUrl: noteData.postUrl || '',
+      tags: Array.isArray(noteData.tags) ? noteData.tags : [],
+      status: noteData.status || 'published', // 'published' | 'idea' | 'draft' | 'todo'
+      isPinned: Boolean(noteData.isPinned),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    list.unshift(newNote);
+    writeFile(notesFile, list);
+    return newNote;
+  },
+  updateNote: (id, noteData) => {
+    const list = readFile(notesFile, []);
+    const idx = list.findIndex((n) => n.id === id);
+    if (idx >= 0) {
+      list[idx] = {
+        ...list[idx],
+        ...noteData,
+        updatedAt: new Date().toISOString()
+      };
+      writeFile(notesFile, list);
+      return list[idx];
+    }
+    return null;
+  },
+  deleteNote: (id) => {
+    const list = readFile(notesFile, []);
+    const filtered = list.filter((n) => n.id !== id);
+    writeFile(notesFile, filtered);
+    return filtered;
+  },
+  togglePinNote: (id) => {
+    const list = readFile(notesFile, []);
+    const note = list.find((n) => n.id === id);
+    if (note) {
+      note.isPinned = !note.isPinned;
+      note.updatedAt = new Date().toISOString();
+      writeFile(notesFile, list);
+    }
+    return note;
   }
 };
