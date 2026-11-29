@@ -78,15 +78,6 @@ export const PLATFORM_REGISTRY = {
           status: 'active' 
         },
         { 
-          id: 'facebook-notes', 
-          label: 'Sổ Tay Ghi Chú', 
-          icon: 'StickyNote', 
-          badge: 'Mới',
-          status: 'active',
-          platform: 'facebook',
-          description: 'Sổ tay cá nhân ghi chép tự do, lưu nhật ký đăng bài, link bài viết và ý tưởng cho Fanpage.'
-        },
-        { 
           id: 'facebook-autolive', 
           label: 'Auto Live Stream', 
           icon: 'Radio', 
@@ -99,6 +90,15 @@ export const PLATFORM_REGISTRY = {
             'Tự động bình luận và ghim link chốt đơn Shopee khi live',
             'Lên lịch phát luồng theo khung giờ vàng'
           ]
+        },
+        { 
+          id: 'facebook-notes', 
+          label: 'Sổ Tay Ghi Chú', 
+          icon: 'StickyNote', 
+          badge: 'Mới',
+          status: 'active',
+          platform: 'facebook',
+          description: 'Sổ tay cá nhân ghi chép tự do, lưu nhật ký đăng bài, link bài viết và ý tưởng cho Fanpage.'
         }
       ]
     },
@@ -135,15 +135,6 @@ export const PLATFORM_REGISTRY = {
           description: 'Xưởng sáng tạo video ngụ ngôn triết lý dạng cuộn dọc 9:16 kèm giọng đọc AI đa vai.'
         },
         { 
-          id: 'youtube-notes', 
-          label: 'Sổ Tay Ghi Chú', 
-          icon: 'StickyNote', 
-          badge: 'Mới', 
-          status: 'active',
-          platform: 'youtube',
-          description: 'Sổ tay cá nhân ghi chép tự do, lưu nhật ký đăng Shorts/Video, link bài và kế hoạch phát triển kênh.'
-        },
-        { 
           id: 'youtube-comment-studio', 
           label: 'Xưởng Reup & Đọc Comment', 
           icon: 'MessageSquare', 
@@ -156,6 +147,15 @@ export const PLATFORM_REGISTRY = {
             'Tạo video dạng ảnh chụp bình luận kèm giọng đọc AI',
             'Xuất định dạng Shorts 9:16 tối ưu giữ chân người xem'
           ]
+        },
+        { 
+          id: 'youtube-notes', 
+          label: 'Sổ Tay Ghi Chú', 
+          icon: 'StickyNote', 
+          badge: 'Mới', 
+          status: 'active',
+          platform: 'youtube',
+          description: 'Sổ tay cá nhân ghi chép tự do, lưu nhật ký đăng Shorts/Video, link bài và kế hoạch phát triển kênh.'
         }
       ]
     },
