@@ -976,6 +976,20 @@ app.patch('/api/notes/:id/pin', (req, res) => {
   }
 });
 
+app.post('/api/notes/import', (req, res) => {
+  try {
+    const { notes } = req.body;
+    if (!Array.isArray(notes)) {
+      return res.status(400).json({ error: 'Dữ liệu không hợp lệ, cần mảng ghi chú' });
+    }
+    const updated = db.importNotes(notes);
+    res.json({ success: true, notes: updated });
+  } catch (err) {
+    console.error('Lỗi nhập ghi chú từ file:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`SocialHub Multi-Channel Server running on http://localhost:${PORT}`);

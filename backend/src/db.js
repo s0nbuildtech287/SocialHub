@@ -338,41 +338,35 @@ export const db = {
 
   // Sổ tay Ghi chú Cá nhân & Nhật ký Đăng bài (Personal Freestyle Notepad)
   getNotes: (platform = null) => {
-    let list = readFile(notesFile, null);
-    if (!list) {
-      list = [
-        {
-          id: 'note_demo_yt_1',
-          platform: 'youtube',
-          date: '29/11/2026',
-          title: 'Đã đăng video Shorts: Làm sao để nở hoa khi xung quanh toàn sỏi đá?',
-          content: 'Hôm nay đăng video shorts truyện tranh ngụ ngôn 50s về nghị lực vươn lên.\nChủ đề: Nghị lực & bài học cuộc sống.\nKết quả ban đầu: Giọng đọc truyền cảm, hình ảnh nét 1080x1920.',
-          postUrl: 'https://youtube.com/shorts/sample',
-          tags: ['Đã Đăng', 'Shorts', 'Nghị Lực'],
-          status: 'published',
-          isPinned: true,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        },
-        {
-          id: 'note_demo_fb_1',
-          platform: 'facebook',
-          date: '29/11/2026',
-          title: 'Kế hoạch đăng Reels câu chuyện Người Thợ Gốm',
-          content: 'Chuẩn bị đăng video Reels về 1.000 lần thất bại của người thợ gốm.\nKhung giờ dự kiến: 20h00 tối nay.\nKèm link affiliate đồ gốm trang trí.',
-          postUrl: '',
-          tags: ['Kế Hoạch', 'Reels', 'Truyền Cảm Hứng'],
-          status: 'idea',
-          isPinned: false,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        }
-      ];
-      writeFile(notesFile, list);
-    }
+    const list = readFile(notesFile, []);
     if (platform && platform !== 'all') {
       return list.filter((n) => n.platform === platform || n.platform === 'all');
     }
+    return list;
+  },
+  importNotes: (importedNotes = []) => {
+    let list = readFile(notesFile, []);
+    for (const note of importedNotes) {
+      const idx = list.findIndex(n => n.id === note.id);
+      if (idx >= 0) {
+        list[idx] = { ...list[idx], ...note, updatedAt: new Date().toISOString() };
+      } else {
+        list.unshift({
+          id: note.id || `note_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+          platform: note.platform || 'all',
+          date: note.date || new Date().toLocaleDateString('vi-VN'),
+          title: note.title || 'Ghi chú',
+          content: note.content || '',
+          postUrl: note.postUrl || '',
+          tags: Array.isArray(note.tags) ? note.tags : [],
+          status: note.status || 'published',
+          isPinned: Boolean(note.isPinned),
+          createdAt: note.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        });
+      }
+    }
+    writeFile(notesFile, list);
     return list;
   },
   addNote: (noteData) => {

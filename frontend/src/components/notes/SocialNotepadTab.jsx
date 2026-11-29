@@ -16,6 +16,7 @@ import {
   Filter,
   Sparkles,
   Download,
+  Upload,
   Share2,
   Facebook,
   Youtube,
@@ -102,20 +103,61 @@ export default function SocialNotepadTab({ platform = 'youtube', onNavigate }) {
     try {
       const res = await axios.get(`/api/notes?platform=all`);
       if (res.data?.success && Array.isArray(res.data.notes)) {
-        setNotes(res.data.notes);
-        localStorage.setItem('socialhub_notes_backup', JSON.stringify(res.data.notes));
+        // Lọc bỏ triệt để các ghi chú demo mock nếu có
+        const cleanNotes = res.data.notes.filter(n => !n.id?.startsWith('note_demo_'));
+        setNotes(cleanNotes);
+        localStorage.setItem('socialhub_notes_backup', JSON.stringify(cleanNotes));
       }
     } catch (err) {
       console.warn('Lỗi tải notes từ backend, dùng local storage:', err.message);
       const local = localStorage.getItem('socialhub_notes_backup');
       if (local) {
         try {
-          setNotes(JSON.parse(local));
+          const cleanNotes = JSON.parse(local).filter(n => !n.id?.startsWith('note_demo_'));
+          setNotes(cleanNotes);
         } catch {}
       }
     } finally {
       setLoading(false);
     }
+  };
+
+  // Xuất file JSON dự phòng (Backup)
+  const handleExportJson = () => {
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(notes, null, 2));
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.setAttribute("href", dataStr);
+    downloadAnchor.setAttribute("download", `SocialNotes_Backup_${Date.now()}.json`);
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+  };
+
+  // Nhập file JSON khôi phục (Restore / Deploy import)
+  const handleImportJson = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      try {
+        const imported = JSON.parse(event.target.result);
+        if (Array.isArray(imported)) {
+          const res = await axios.post('/api/notes/import', { notes: imported });
+          if (res.data?.success && Array.isArray(res.data.notes)) {
+            const clean = res.data.notes.filter(n => !n.id?.startsWith('note_demo_'));
+            setNotes(clean);
+            localStorage.setItem('socialhub_notes_backup', JSON.stringify(clean));
+            alert(`🎉 Đã nhập thành công ${imported.length} ghi chú từ file JSON vào hệ thống!`);
+          }
+        } else {
+          alert('File JSON không đúng định dạng danh sách ghi chú!');
+        }
+      } catch (err) {
+        alert('Lỗi đọc file JSON: ' + err.message);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
   };
 
   useEffect(() => {
@@ -411,14 +453,40 @@ ${note.tags && note.tags.length > 0 ? `\n🏷️ Tags: ${note.tags.map(t => '#' 
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {/* Nhập file JSON */}
+            <label
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+              title="Nhập ghi chú từ file JSON (Khi chuyển máy hoặc deploy)"
+            >
+              <Upload className="w-3.5 h-3.5 text-blue-500" />
+              <span>Nhập JSON</span>
+              <input
+                type="file"
+                accept=".json"
+                onChange={handleImportJson}
+                className="hidden"
+              />
+            </label>
+
+            {/* Tải file JSON */}
+            <button
+              onClick={handleExportJson}
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
+              title="Tải toàn bộ ghi chú về máy dạng file JSON dự phòng"
+            >
+              <Download className="w-3.5 h-3.5 text-amber-500" />
+              <span>Tải JSON</span>
+            </button>
+
+            {/* Xuất file Markdown */}
             <button
               onClick={handleExportMarkdown}
-              className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
-              title="Tải toàn bộ ghi chú về máy dạng file Markdown"
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
+              title="Tải toàn bộ ghi chú về máy dạng file Markdown (.md)"
             >
-              <Download className="w-4 h-4" />
-              <span>Xuất Sổ (.md)</span>
+              <FileText className="w-3.5 h-3.5 text-emerald-500" />
+              <span>Xuất (.md)</span>
             </button>
 
             <button
@@ -426,7 +494,7 @@ ${note.tags && note.tags.length > 0 ? `\n🏷️ Tags: ${note.tags.map(t => '#' 
               className={`px-4 py-2 rounded-xl text-white font-bold text-xs sm:text-sm shadow-md transition flex items-center gap-2 ${brandBg} hover:opacity-90`}
             >
               <Plus className="w-4 h-4" />
-              <span>+ Viết Ghi Chú Mới</span>
+              <span>+ Viết Ghi Chú</span>
             </button>
           </div>
         </div>
