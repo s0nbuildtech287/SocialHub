@@ -270,47 +270,67 @@ const BGM_PRESETS = [
 
 const VOICE_CATALOG = [
   {
-    group: '🇻🇳 Giọng Tiếng Việt',
+    group: '🇻🇳 Tiếng Việt: Trẻ Em & Thiếu Nhi (6-14 tuổi)',
     voices: [
-      { id: 'vi-VN-NamMinhNeural', name: '🇻🇳 Nam Minh (Nam Trẻ - Trầm ấm, truyền cảm)' },
-      { id: 'vi-VN-NamMinhOld', name: '👴 Nam Minh Lão Thành (Nam Già / Cụ Ông - Trầm đục, từng trải, thông thái)' },
-      { id: 'vi-VN-HoaiMyNeural', name: '🇻🇳 Hoài My (Nữ Trẻ - Dịu dàng, cảm xúc)' },
-      { id: 'vi-VN-HoaiMyOld', name: '👵 Bà Cụ / Hoài My Lão Niên (Nữ Già / Bà Lão - Trầm ấm, hiền từ, phúc hậu)' }
+      { id: 'vi-VN-BeTrai', name: '👦 Bé Trai / Nam Thiếu Nhi (Hồn nhiên, lém lỉnh, lễ phép)' },
+      { id: 'vi-VN-BeGai', name: '👧 Bé Gái / Nữ Thiếu Nhi (Trong trẻo, dễ thương, ngây thơ)' }
     ]
   },
   {
-    group: '🇺🇸🇬🇧 Giọng Nam Cao Niên & Già Từng Trải (Elderly & Mature)',
+    group: '🇻🇳 Tiếng Việt: Thanh Niên & Trẻ Tuổi (18-35 tuổi)',
     voices: [
-      { id: 'en-US-RogerNeural', name: '👴 Roger (Nam Mỹ - Giọng ông lão cao niên, thông thái, từng trải)' },
-      { id: 'en-US-EricNeural', name: '🧔 Eric (Nam Mỹ - Giọng nam già / trung niên đĩnh đạc, trầm uy nghi)' },
-      { id: 'en-US-SteffanNeural', name: '👴 Steffan (Nam Mỹ - Giọng cụ ông, ấm áp, sâu sắc)' },
-      { id: 'en-GB-ThomasNeural', name: '🎩 Thomas (Nam Anh - Giọng bác / cụ già kể chuyện cổ tích BBC)' }
+      { id: 'vi-VN-NamMinhNeural', name: '👨 Nam Minh (Nam Trẻ - Trầm ấm, truyền cảm, nhiệt huyết)' },
+      { id: 'vi-VN-HoaiMyNeural', name: '👩 Hoài My (Nữ Trẻ - Dịu dàng, cảm xúc, thanh lịch)' }
     ]
   },
   {
-    group: '🇺🇸🇬🇧 Giọng Nữ Cao Niên & Bà Cụ (Elderly Female & Grandma)',
+    group: '🇻🇳 Tiếng Việt: Trung Niên / Cha Mẹ (40-55 tuổi)',
     voices: [
-      { id: 'en-US-AriaOld', name: '👵 Aria Lão Niên (Nữ Mỹ - Giọng bà cụ hiền từ, ấm áp, từng trải)' },
-      { id: 'en-GB-LibbyOld', name: '👵 Libby Lão Niên (Nữ Anh - Giọng bà lão cổ tích Anh quốc, đôn hậu)' }
+      { id: 'vi-VN-NamTrungNien', name: '🧔 Nam Trung Niên (Người Cha / Thầy Giáo - Đĩnh đạc, ấm áp, vững chãi)' },
+      { id: 'vi-VN-NuTrungNien', name: '👩 Nữ Trung Niên (Người Mẹ / Cô Giáo - Dịu hiền, âu yếm, bao dung)' }
     ]
   },
   {
-    group: '🇺🇸🇬🇧 Giọng Nam Trẻ & Hiện Đại',
+    group: '🇻🇳 Tiếng Việt: Lão Niên & Ông Bà (60-85 tuổi)',
     voices: [
-      { id: 'en-US-GuyNeural', name: '🇺🇸 Guy (Nam Mỹ - Trẻ trung, diễn cảm)' },
-      { id: 'en-US-AndrewNeural', name: '🇺🇸 Andrew (Nam Mỹ - Sôi nổi, ấm áp)' },
-      { id: 'en-GB-RyanNeural', name: '🇬🇧 Ryan (Nam Anh - Quý phái, điềm tĩnh)' },
-      { id: 'en-US-BrianNeural', name: '🇺🇸 Brian (Nam Mỹ - Mạnh mẽ, hiện đại)' },
-      { id: 'en-US-ChristopherNeural', name: '🇺🇸 Christopher (Nam Mỹ - Trầm ấm kinh điển)' }
+      { id: 'vi-VN-NamMinhOld', name: '👴 Cụ Ông / Nam Lão Thành (Nam Già - Trầm đục, từng trải, thông thái)' },
+      { id: 'vi-VN-HoaiMyOld', name: '👵 Cụ Bà / Hoài My Lão Niên (Nữ Già - Trầm ấm, hiền từ, phúc hậu)' }
     ]
   },
   {
-    group: '🇺🇸🇬🇧 Giọng Nữ Tiếng Anh',
+    group: '🇺🇸🇬🇧 Tiếng Anh: Trẻ Em & Thiếu Nhi (Kids & Teens)',
     voices: [
-      { id: 'en-US-AriaNeural', name: '🇺🇸 Aria (Nữ Mỹ - Nhẹ nhàng, sâu sắc)' },
-      { id: 'en-US-AvaNeural', name: '🇺🇸 Ava (Nữ Mỹ - Điềm đạm, ấm áp)' },
-      { id: 'en-GB-SoniaNeural', name: '🇬🇧 Sonia (Nữ Anh - Thanh lịch, tinh tế)' },
-      { id: 'en-US-EmmaNeural', name: '🇺🇸 Emma (Nữ Mỹ - Tươi vui, tự nhiên)' }
+      { id: 'en-US-AnaNeural', name: '👧 Ana (Nữ Bé Gái - Trong trẻo, hồn nhiên, đáng yêu)' },
+      { id: 'en-US-EmmaNeural', name: '👧 Emma (Nữ Thiếu Nữ - Tươi vui, sôi nổi, tự nhiên)' }
+    ]
+  },
+  {
+    group: '🇺🇸🇬🇧 Tiếng Anh: Thanh Niên (Young Adults)',
+    voices: [
+      { id: 'en-US-GuyNeural', name: '🇺🇸 Guy (Nam Mỹ Trẻ - Trẻ trung, diễn cảm)' },
+      { id: 'en-US-AndrewNeural', name: '🇺🇸 Andrew (Nam Mỹ Trẻ - Sôi nổi, ấm áp)' },
+      { id: 'en-GB-RyanNeural', name: '🇬🇧 Ryan (Nam Anh Trẻ - Quý phái, điềm tĩnh)' },
+      { id: 'en-US-AriaNeural', name: '🇺🇸 Aria (Nữ Mỹ Trẻ - Nhẹ nhàng, sâu sắc)' },
+      { id: 'en-GB-SoniaNeural', name: '🇬🇧 Sonia (Nữ Anh Trẻ - Thanh lịch, tinh tế)' }
+    ]
+  },
+  {
+    group: '🇺🇸🇬🇧 Tiếng Anh: Trung Niên / Cha Mẹ (Mature & Parents)',
+    voices: [
+      { id: 'en-US-EricNeural', name: '🧔 Eric (Nam Mỹ Trung Niên - Trầm ấm uy nghi, đĩnh đạc)' },
+      { id: 'en-US-BrianNeural', name: '🎙️ Brian (Nam Mỹ Trung Niên - Mạnh mẽ, người kể chuyện chuyên nghiệp)' },
+      { id: 'en-US-ChristopherNeural', name: '🎩 Christopher (Nam Mỹ Trung Niên - Trầm ấm kinh điển)' },
+      { id: 'en-US-AvaNeural', name: '👩 Ava (Nữ Mỹ Trung Niên - Điềm đạm, ấm áp, sâu sắc)' }
+    ]
+  },
+  {
+    group: '🇺🇸🇬🇧 Tiếng Anh: Lão Niên / Ông Bà (Elderly & Grandparents)',
+    voices: [
+      { id: 'en-US-RogerNeural', name: '👴 Roger (Nam Cụ Ông Mỹ - Thông thái, từng trải, hoài niệm)' },
+      { id: 'en-US-SteffanNeural', name: '👴 Steffan (Nam Cụ Ông Mỹ - Trầm lắng, sâu sắc)' },
+      { id: 'en-GB-ThomasNeural', name: '🎩 Thomas (Nam Cụ Ông Anh - Giọng bác kể chuyện cổ tích BBC)' },
+      { id: 'en-US-AriaOld', name: '👵 Aria Lão Niên (Nữ Cụ Bà Mỹ - Hiền từ, ấm áp, từng trải)' },
+      { id: 'en-GB-LibbyOld', name: '👵 Libby Lão Niên (Nữ Cụ Bà Anh - Bà lão cổ tích Anh quốc, đôn hậu)' }
     ]
   }
 ];
