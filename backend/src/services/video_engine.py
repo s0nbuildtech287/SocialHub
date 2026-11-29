@@ -370,14 +370,14 @@ def render_sync_video(config):
                 scene_durations.append(dur_clip)
                 audio_files.append(clip_p)
 
-            # Concat audio clips
+            # Concat audio clips using safe re-encode to avoid timestamp/samplerate mismatch
             list_file = os.path.join(temp_dir, 'voice_list.txt')
             with open(list_file, 'w', encoding='utf-8') as f:
                 for af in audio_files:
                     f.write(f"file '{os.path.basename(af)}'\n")
 
             voice_combined = os.path.join(temp_dir, 'voice_combined.mp3')
-            cmd_c = [ffmpeg_exe, '-y', '-f', 'concat', '-safe', '0', '-i', 'voice_list.txt', '-c', 'copy', voice_combined]
+            cmd_c = [ffmpeg_exe, '-y', '-f', 'concat', '-safe', '0', '-i', 'voice_list.txt', '-c:a', 'libmp3lame', '-b:a', '192k', '-ar', '24000', voice_combined]
             subprocess.run(cmd_c, cwd=temp_dir, check=True, stderr=subprocess.DEVNULL)
             final_audio_track = voice_combined
 
@@ -452,59 +452,77 @@ def render_sync_video(config):
                 output_path
             ])
 
-        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
-        # Ghi các frame ảnh bìa toàn cảnh vào phần mở đầu video (1.8s) để YouTube Shorts bắt làm ảnh đại diện trên Shorts Feed & Tab Shorts
-        intro_frames_count = int(intro_sec * fps) if intro_sec > 0 else 2
-        for f in range(intro_frames_count):
-            proc.stdin.write(cover_canvas.tobytes())
+        broken_pipe = False
+        try:
+            # Ghi các frame ảnh bìa toàn cảnh vào phần mở đầu video (1.8s) để YouTube Shorts bắt làm ảnh đại diện trên Shorts Feed & Tab Shorts
+            intro_frames_count = int(intro_sec * fps) if intro_sec > 0 else 2
+            for f in range(intro_frames_count):
+                proc.stdin.write(cover_canvas.tobytes())
 
-        for s_idx, (bx, by, bw, bh) in enumerate(all_scenes):
-            pad_x, pad_y = 3, 3
-            y1, y2 = max(0, by - pad_y), min(h, by + bh + pad_y)
-            x1, x2 = max(0, bx - pad_x), min(w, bx + bw + pad_x)
-            crop = img[y1:y2, x1:x2]
-            ch, cw, _ = crop.shape
+            for s_idx, (bx, by, bw, bh) in enumerate(all_scenes):
+                if broken_pipe:
+                    break
+                pad_x, pad_y = 3, 3
+                y1, y2 = max(0, by - pad_y), min(h, by + bh + pad_y)
+                x1, x2 = max(0, bx - pad_x), min(w, bx + bw + pad_x)
+                crop = img[y1:y2, x1:x2]
+                ch, cw, _ = crop.shape
 
-            max_w, max_h = 1000, 1550
-            scale = min(max_w / cw, max_h / ch)
-            base_w, base_h = int(cw * scale), int(ch * scale)
-            base_resized = cv2.resize(crop, (base_w, base_h), interpolation=cv2.INTER_LANCZOS4)
+                max_w, max_h = 1000, 1550
+                scale = min(max_w / cw, max_h / ch)
+                base_w, base_h = int(cw * scale), int(ch * scale)
+                base_resized = cv2.resize(crop, (base_w, base_h), interpolation=cv2.INTER_LANCZOS4)
 
-            panel_bg = cv2.resize(crop, (TW, TH), interpolation=cv2.INTER_LINEAR)
-            panel_bg = cv2.GaussianBlur(panel_bg, (81, 81), 0)
-            panel_bg = (panel_bg * 0.40).astype(np.uint8)
+                panel_bg = cv2.resize(crop, (TW, TH), interpolation=cv2.INTER_LINEAR)
+                panel_bg = cv2.GaussianBlur(panel_bg, (81, 81), 0)
+                panel_bg = (panel_bg * 0.40).astype(np.uint8)
 
-            dur = scene_durations[s_idx]
-            frames_count = int(dur * fps)
+                dur = scene_durations[s_idx]
+                frames_count = int(dur * fps)
 
-            for f in range(frames_count):
-                progress = f / max(1, frames_count - 1)
-                z = 1.0 + 0.05 * progress
-                cur_w, cur_h = int(base_w * z), int(base_h * z)
-                zoomed = cv2.resize(base_resized, (cur_w, cur_h), interpolation=cv2.INTER_LINEAR)
-                bordered = cv2.copyMakeBorder(zoomed, 6, 6, 6, 6, cv2.BORDER_CONSTANT, value=[255, 255, 255])
-                bh_f, bw_f, _ = bordered.shape
+                for f in range(frames_count):
+                    progress = f / max(1, frames_count - 1)
+                    z = 1.0 + 0.05 * progress
+                    cur_w, cur_h = int(base_w * z), int(base_h * z)
+                    zoomed = cv2.resize(base_resized, (cur_w, cur_h), interpolation=cv2.INTER_LINEAR)
+                    bordered = cv2.copyMakeBorder(zoomed, 6, 6, 6, 6, cv2.BORDER_CONSTANT, value=[255, 255, 255])
+                    bh_f, bw_f, _ = bordered.shape
 
-                canvas = panel_bg.copy()
-                pos_x, pos_y = (TW - bw_f) // 2, (TH - bh_f) // 2
+                    canvas = panel_bg.copy()
+                    pos_x, pos_y = (TW - bw_f) // 2, (TH - bh_f) // 2
 
-                src_y1 = max(0, -pos_y)
-                src_x1 = max(0, -pos_x)
-                dst_y1 = max(0, pos_y)
-                dst_x1 = max(0, pos_x)
-                dst_y2 = min(TH, pos_y + bh_f)
-                dst_x2 = min(TW, pos_x + bw_f)
-                src_y2 = src_y1 + (dst_y2 - dst_y1)
-                src_x2 = src_x1 + (dst_x2 - dst_x1)
+                    src_y1 = max(0, -pos_y)
+                    src_x1 = max(0, -pos_x)
+                    dst_y1 = max(0, pos_y)
+                    dst_x1 = max(0, pos_x)
+                    dst_y2 = min(TH, pos_y + bh_f)
+                    dst_x2 = min(TW, pos_x + bw_f)
+                    src_y2 = src_y1 + (dst_y2 - dst_y1)
+                    src_x2 = src_x1 + (dst_x2 - dst_x1)
 
-                if dst_y2 > dst_y1 and dst_x2 > dst_x1:
-                    canvas[dst_y1:dst_y2, dst_x1:dst_x2] = bordered[src_y1:src_y2, src_x1:src_x2]
+                    if dst_y2 > dst_y1 and dst_x2 > dst_x1:
+                        canvas[dst_y1:dst_y2, dst_x1:dst_x2] = bordered[src_y1:src_y2, src_x1:src_x2]
 
-                proc.stdin.write(canvas.tobytes())
+                    try:
+                        proc.stdin.write(canvas.tobytes())
+                    except (BrokenPipeError, IOError):
+                        broken_pipe = True
+                        break
+        except (BrokenPipeError, IOError):
+            broken_pipe = True
 
-        proc.stdin.close()
-        proc.wait()
+        try:
+            if proc.stdin and not proc.stdin.closed:
+                proc.stdin.close()
+        except Exception:
+            pass
+
+        stdout, stderr = proc.communicate()
+        if not os.path.exists(output_path) or os.path.getsize(output_path) < 1000:
+            err_msg = stderr.decode('utf-8', errors='ignore') if stderr else "Unknown ffmpeg error"
+            raise RuntimeError(f"FFmpeg render error (exit code {proc.returncode}): {err_msg[:400]}")
 
     finally:
         if os.path.exists(temp_dir):
