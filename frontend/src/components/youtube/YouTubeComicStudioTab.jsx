@@ -273,8 +273,9 @@ const VOICE_CATALOG = [
     group: '🇻🇳 Giọng Tiếng Việt',
     voices: [
       { id: 'vi-VN-NamMinhNeural', name: '🇻🇳 Nam Minh (Nam Trẻ - Trầm ấm, truyền cảm)' },
-      { id: 'vi-VN-NamMinhOld', name: '👴 Nam Minh Lão Thành (Nam Già - Trầm đục, từng trải, thông thái)' },
-      { id: 'vi-VN-HoaiMyNeural', name: '🇻🇳 Hoài My (Nữ Việt - Dịu dàng, cảm xúc)' }
+      { id: 'vi-VN-NamMinhOld', name: '👴 Nam Minh Lão Thành (Nam Già / Cụ Ông - Trầm đục, từng trải, thông thái)' },
+      { id: 'vi-VN-HoaiMyNeural', name: '🇻🇳 Hoài My (Nữ Trẻ - Dịu dàng, cảm xúc)' },
+      { id: 'vi-VN-HoaiMyOld', name: '👵 Bà Cụ / Hoài My Lão Niên (Nữ Già / Bà Lão - Trầm ấm, hiền từ, phúc hậu)' }
     ]
   },
   {
@@ -696,9 +697,14 @@ export default function YouTubeComicStudioTab({ onNavigate }) {
   const handleSwitchTtsLanguage = (newLang) => {
     setTtsLanguage(newLang);
     if (newLang === 'vi') {
+      const isGrandma = currentStory && (
+        (currentStory.title || '').toLowerCase().includes('bà') ||
+        (currentStory.vietnameseTitle || '').toLowerCase().includes('bà') ||
+        (currentStory.topic || '').toLowerCase().includes('bà')
+      );
       setVoiceCast({
         charA: 'vi-VN-NamMinhNeural',
-        charB: 'vi-VN-HoaiMyNeural',
+        charB: isGrandma ? 'vi-VN-HoaiMyOld' : 'vi-VN-HoaiMyNeural',
         narrator: 'vi-VN-NamMinhNeural'
       });
     } else {
