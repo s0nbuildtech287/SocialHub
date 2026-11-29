@@ -126,20 +126,6 @@ export const PLATFORM_REGISTRY = {
           description: 'Xưởng sáng tạo video ngụ ngôn triết lý dạng cuộn dọc 9:16 kèm giọng đọc AI đa vai.'
         },
         { 
-          id: 'youtube-music-studio', 
-          label: 'Xưởng Nhạc Chill & Lofi', 
-          icon: 'Music2', 
-          badge: null, 
-          status: 'soon',
-          platform: 'youtube',
-          description: 'Tự động tạo video âm nhạc thư giãn, lofi beats, piano học tập kèm hiệu ứng visualizer sóng nhạc.',
-          features: [
-            'Ghép nhạc bản quyền lofi thư giãn không lời',
-            'Visualizer hiệu ứng sóng nhạc tự động',
-            'Hỗ trợ video dài và luồng phát liên tục'
-          ]
-        },
-        { 
           id: 'youtube-comment-studio', 
           label: 'Xưởng Reup & Đọc Comment', 
           icon: 'MessageSquare', 
