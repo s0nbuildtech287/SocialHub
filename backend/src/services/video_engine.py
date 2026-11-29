@@ -251,12 +251,20 @@ def render_sync_video(config):
                     voice_to_use = voice
                     is_vi_old_male = (voice == 'vi-VN-NamMinhOld')
                     is_vi_old_female = (voice == 'vi-VN-HoaiMyOld')
+                    is_en_old_aria = (voice == 'en-US-AriaOld')
+                    is_en_old_libby = (voice == 'en-GB-LibbyOld')
 
                     if is_vi_old_male:
                         voice_to_use = 'vi-VN-NamMinhNeural'
                     elif is_vi_old_female:
                         voice_to_use = 'vi-VN-HoaiMyNeural'
                         rate = '-4%'
+                    elif is_en_old_aria:
+                        voice_to_use = 'en-US-AriaNeural'
+                        rate = '-5%'
+                    elif is_en_old_libby:
+                        voice_to_use = 'en-GB-LibbyNeural'
+                        rate = '-5%'
 
                     ok = asyncio.run(generate_tts_clip(text, voice_to_use, clip_p, rate=rate))
                     if ok and os.path.exists(clip_p):
@@ -268,6 +276,11 @@ def render_sync_video(config):
                         elif is_vi_old_female:
                             temp_shift = clip_p.replace('.mp3', '_grandma.mp3')
                             cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*0.91,aresample=24000,atempo=1.05,equalizer=f=3000:t=q:w=1.0:g=-5,equalizer=f=350:t=q:w=1.2:g=2.5', temp_shift]
+                            if subprocess.run(cmd_sh, check=False, stderr=subprocess.DEVNULL).returncode == 0 and os.path.exists(temp_shift):
+                                shutil.move(temp_shift, clip_p)
+                        elif is_en_old_aria or is_en_old_libby:
+                            temp_shift = clip_p.replace('.mp3', '_en_grandma.mp3')
+                            cmd_sh = [ffmpeg_exe, '-y', '-i', clip_p, '-af', 'asetrate=24000*0.91,aresample=24000,atempo=1.04,equalizer=f=3200:t=q:w=1.0:g=-4,equalizer=f=350:t=q:w=1.2:g=2.5', temp_shift]
                             if subprocess.run(cmd_sh, check=False, stderr=subprocess.DEVNULL).returncode == 0 and os.path.exists(temp_shift):
                                 shutil.move(temp_shift, clip_p)
 

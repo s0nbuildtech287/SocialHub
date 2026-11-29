@@ -288,6 +288,13 @@ const VOICE_CATALOG = [
     ]
   },
   {
+    group: '🇺🇸🇬🇧 Giọng Nữ Cao Niên & Bà Cụ (Elderly Female & Grandma)',
+    voices: [
+      { id: 'en-US-AriaOld', name: '👵 Aria Lão Niên (Nữ Mỹ - Giọng bà cụ hiền từ, ấm áp, từng trải)' },
+      { id: 'en-GB-LibbyOld', name: '👵 Libby Lão Niên (Nữ Anh - Giọng bà lão cổ tích Anh quốc, đôn hậu)' }
+    ]
+  },
+  {
     group: '🇺🇸🇬🇧 Giọng Nam Trẻ & Hiện Đại',
     voices: [
       { id: 'en-US-GuyNeural', name: '🇺🇸 Guy (Nam Mỹ - Trẻ trung, diễn cảm)' },
@@ -708,9 +715,16 @@ export default function YouTubeComicStudioTab({ onNavigate }) {
         narrator: 'vi-VN-NamMinhNeural'
       });
     } else {
+      const isGrandma = currentStory && (
+        (currentStory.title || '').toLowerCase().includes('woman') ||
+        (currentStory.title || '').toLowerCase().includes('grandmother') ||
+        (currentStory.title || '').toLowerCase().includes('grandma') ||
+        (currentStory.vietnameseTitle || '').toLowerCase().includes('bà') ||
+        (currentStory.topic || '').toLowerCase().includes('bà')
+      );
       setVoiceCast({
         charA: 'en-US-GuyNeural',
-        charB: 'en-US-AriaNeural',
+        charB: isGrandma ? 'en-US-AriaOld' : 'en-US-AriaNeural',
         narrator: 'en-US-ChristopherNeural'
       });
     }
