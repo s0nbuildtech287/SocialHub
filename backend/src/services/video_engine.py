@@ -7,11 +7,17 @@ import cv2
 import numpy as np
 import subprocess
 import shutil
+import time
 
 try:
     import edge_tts
 except ImportError:
     edge_tts = None
+
+try:
+    from gtts import gTTS
+except ImportError:
+    gTTS = None
 
 def detect_panels(img):
     h, w, _ = img.shape
@@ -80,18 +86,46 @@ def get_audio_duration(file_path, ffmpeg_exe):
             return float(parts[0])*3600 + float(parts[1])*60 + float(parts[2])
     return 3.0
 
-async def generate_tts_clip(text, voice, out_path, rate='-2%'):
-    for attempt in range(3):
+async def generate_tts_clip(text, voice, out_path, rate='-2%', is_vi=False):
+    # 1. Thử Edge-TTS với giọng chỉ định (2 lần thử, có backoff)
+    if edge_tts is not None:
+        for attempt in range(2):
+            try:
+                comm = edge_tts.Communicate(text, voice, rate=rate)
+                await comm.save(out_path)
+                if os.path.exists(out_path) and os.path.getsize(out_path) > 300:
+                    return True
+            except Exception as e:
+                if attempt == 0:
+                    await asyncio.sleep(0.4)
+
+        # 2. Thử giọng phụ Edge-TTS nếu giọng chính bị Microsoft tạm khóa/lỗi NoAudioReceived
+        alt_voice = None
+        if is_vi:
+            alt_voice = 'vi-VN-HoaiMyNeural' if 'NamMinh' in voice else 'vi-VN-NamMinhNeural'
+        else:
+            alt_voice = 'en-US-AriaNeural' if ('Guy' in voice or 'Christopher' in voice) else 'en-US-GuyNeural'
+
+        if alt_voice:
+            try:
+                comm = edge_tts.Communicate(text, alt_voice, rate=rate)
+                await comm.save(out_path)
+                if os.path.exists(out_path) and os.path.getsize(out_path) > 300:
+                    return True
+            except Exception:
+                pass
+
+    # 3. Failsafe: Fallback sang gTTS (Google Translate TTS) - không bao giờ lỗi
+    if gTTS is not None:
         try:
-            comm = edge_tts.Communicate(text, voice, rate=rate)
-            await comm.save(out_path)
+            lang = 'vi' if is_vi else 'en'
+            g = gTTS(text=text, lang=lang)
+            g.save(out_path)
             if os.path.exists(out_path) and os.path.getsize(out_path) > 300:
                 return True
-        except Exception as e:
-            if attempt < 2:
-                await asyncio.sleep(0.4)
-            else:
-                print(f"Warning: TTS failed for '{text[:25]}' ({voice}): {e}", file=sys.stderr)
+        except Exception as ge:
+            print(f"Warning: gTTS fallback failed for '{text[:25]}': {ge}", file=sys.stderr)
+
     return False
 
 def render_sync_video(config):
@@ -340,7 +374,8 @@ def render_sync_video(config):
                     voice_to_use = 'en-GB-LibbyNeural'
                     rate = '-5%'
 
-                ok = asyncio.run(generate_tts_clip(text, voice_to_use, clip_p, rate=rate))
+                ok = asyncio.run(generate_tts_clip(text, voice_to_use, clip_p, rate=rate, is_vi=is_vi))
+                time.sleep(0.12)
                 if ok and os.path.exists(clip_p):
                     temp_shift = clip_p.replace('.mp3', '_shift.mp3')
                     cmd_sh = None
