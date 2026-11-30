@@ -87,48 +87,24 @@ def get_audio_duration(file_path, ffmpeg_exe):
     return 3.0
 
 async def generate_tts_clip(text, voice, out_path, rate='-2%', is_vi=False, ffmpeg_exe='ffmpeg'):
-    is_female = any(f in voice.lower() for f in ['hoaimy', 'aria', 'libby', 'begai', 'nutrungnien', 'jenny', 'ana', 'emma'])
+    if edge_tts is None:
+        return False
 
-    # 1. Thử Edge-TTS với đúng giọng chỉ định (3 lần thử, có backoff lũy tiến)
-    if edge_tts is not None:
-        for attempt in range(3):
-            try:
-                comm = edge_tts.Communicate(text, voice, rate=rate)
-                await comm.save(out_path)
-                if os.path.exists(out_path) and os.path.getsize(out_path) > 300:
-                    return True
-            except Exception as e:
-                await asyncio.sleep(0.6 * (attempt + 1))
-
-        # 2. Thử giọng phụ Edge-TTS CÙNG GIỚI TÍNH (TUYỆT ĐỐI KHÔNG ĐỔI NAM THÀNH NỮ HOẶC NỮ THÀNH NAM)
-        alt_voice = None
-        if not is_vi:
-            alt_voice = 'en-US-JennyNeural' if is_female else 'en-US-GuyNeural'
-            try:
-                comm = edge_tts.Communicate(text, alt_voice, rate=rate)
-                await comm.save(out_path)
-                if os.path.exists(out_path) and os.path.getsize(out_path) > 300:
-                    return True
-            except Exception:
-                pass
-
-    # 3. Failsafe: Fallback sang gTTS (Google Translate TTS) - Giữ đúng đặc trưng giới tính
-    if gTTS is not None:
+    # Thử Edge-TTS kiên trì với đúng giọng được chỉ định (tối đa 6 lần thử với backoff tăng dần)
+    # Tuyệt đối KHÔNG fallback sang gTTS (Google dịch) vì giọng robot giả trân làm hỏng video
+    max_attempts = 6
+    for attempt in range(max_attempts):
         try:
-            lang = 'vi' if is_vi else 'en'
-            g = gTTS(text=text, lang=lang)
-            g.save(out_path)
+            comm = edge_tts.Communicate(text, voice, rate=rate)
+            await comm.save(out_path)
             if os.path.exists(out_path) and os.path.getsize(out_path) > 300:
-                # Nếu là nhân vật Nam mà phải fallback sang gTTS (vốn là giọng nữ):
-                # Dùng FFmpeg hạ tông xuống thành giọng Nam để không bị đọc lộn thành Nữ!
-                if not is_female and ffmpeg_exe:
-                    temp_male = out_path.replace('.mp3', '_gt_male.mp3')
-                    cmd_m = [ffmpeg_exe, '-y', '-i', out_path, '-af', 'asetrate=24000*0.82,aresample=24000,atempo=1.22', temp_male]
-                    if subprocess.run(cmd_m, check=False, stderr=subprocess.DEVNULL).returncode == 0 and os.path.exists(temp_male):
-                        shutil.move(temp_male, out_path)
                 return True
-        except Exception as ge:
-            print(f"Warning: gTTS fallback failed for '{text[:25]}': {ge}", file=sys.stderr)
+        except Exception as e:
+            if attempt < max_attempts - 1:
+                wait_sec = 0.8 * (attempt + 1)
+                await asyncio.sleep(wait_sec)
+            else:
+                print(f"TTS error after {max_attempts} attempts for '{text[:25]}' ({voice}): {e}", file=sys.stderr)
 
     return False
 
@@ -379,7 +355,7 @@ def render_sync_video(config):
                     rate = '-5%'
 
                 ok = asyncio.run(generate_tts_clip(text, voice_to_use, clip_p, rate=rate, is_vi=is_vi, ffmpeg_exe=ffmpeg_exe))
-                time.sleep(0.35)
+                time.sleep(0.55)
                 if ok and os.path.exists(clip_p):
                     temp_shift = clip_p.replace('.mp3', '_shift.mp3')
                     cmd_sh = None
