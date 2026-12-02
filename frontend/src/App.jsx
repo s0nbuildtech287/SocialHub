@@ -15,9 +15,19 @@ import YouTubeComicStudioTab from './components/youtube/YouTubeComicStudioTab';
 import YouTubeChannelHubTab from './components/youtube/YouTubeChannelHubTab';
 import SocialNotepadTab from './components/notes/SocialNotepadTab';
 import PlaceholderPage from './components/common/PlaceholderPage';
+import LandingPage from './components/landing/LandingPage';
+import { ThemeProvider } from './context/ThemeContext';
 import { findModuleById } from './config/platformRegistry';
 
-export default function App() {
+function SocialHubApp() {
+  const [authUser, setAuthUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem('socialhub_auth_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
   const [currentRoute, setCurrentRoute] = useState('dashboard');
   const [status, setStatus] = useState(null);
   const [prefill, setPrefill] = useState(null);
@@ -32,8 +42,16 @@ export default function App() {
   };
 
   useEffect(() => {
-    fetchStatus();
-  }, []);
+    if (authUser) {
+      fetchStatus();
+    }
+  }, [authUser]);
+
+  const handleLogout = () => {
+    localStorage.removeItem('socialhub_auth_user');
+    setAuthUser(null);
+    setCurrentRoute('dashboard');
+  };
 
   const handleSwitchChannel = async (channelId) => {
     try {
@@ -100,11 +118,17 @@ export default function App() {
 
   const activeModule = findModuleById(currentRoute);
 
+  if (!authUser) {
+    return <LandingPage onLoginSuccess={(user) => setAuthUser(user)} />;
+  }
+
   return (
     <AppShell
       currentRoute={currentRoute}
       onNavigate={(routeId) => setCurrentRoute(routeId)}
       status={status}
+      authUser={authUser}
+      onLogout={handleLogout}
       onSwitchChannel={handleSwitchChannel}
       onSwitchYoutubeChannel={handleSwitchYoutubeChannel}
       onConnectNewYoutube={handleConnectNewYoutube}
@@ -223,5 +247,13 @@ export default function App() {
         <PlaceholderPage module={activeModule} />
       )}
     </AppShell>
+  );
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <SocialHubApp />
+    </ThemeProvider>
   );
 }

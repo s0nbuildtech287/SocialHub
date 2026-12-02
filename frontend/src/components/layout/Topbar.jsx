@@ -10,7 +10,8 @@ import {
   Facebook,
   Youtube,
   Music2,
-  Sparkles
+  Sparkles,
+  LogOut
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { findModuleById } from '../../config/platformRegistry';
@@ -19,7 +20,8 @@ export default function Topbar({
   currentRoute, 
   onNavigate, 
   onOpenSearch, 
-  onOpenMobile 
+  onOpenMobile,
+  onLogout
 }) {
   const { theme, toggleTheme } = useTheme();
   const moduleInfo = findModuleById(currentRoute);
@@ -167,6 +169,18 @@ export default function Topbar({
             </>
           )}
         </div>
+
+        {/* Logout Button */}
+        {onLogout && (
+          <button
+            type="button"
+            onClick={onLogout}
+            className="p-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 hover:border-rose-500/30 transition shadow-xs cursor-pointer"
+            title="Đăng xuất về trang giới thiệu"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
+        )}
 
       </div>
     </header>

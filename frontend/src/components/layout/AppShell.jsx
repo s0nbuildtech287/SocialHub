@@ -3,12 +3,13 @@ import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import SearchModal from '../common/SearchModal';
 import { ToastProvider } from '../common/Toast';
-import { ThemeProvider } from '../../context/ThemeContext';
 
 export default function AppShell({ 
   currentRoute, 
   onNavigate, 
   status, 
+  authUser,
+  onLogout,
   onSwitchChannel, 
   onSwitchYoutubeChannel,
   onConnectNewYoutube,
@@ -41,7 +42,6 @@ export default function AppShell({
   };
 
   return (
-    <ThemeProvider>
       <ToastProvider>
         <div className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text-main)] flex flex-col relative selection:bg-amber-500/30 selection:text-amber-200">
           
@@ -77,6 +77,8 @@ export default function AppShell({
               onOpenSearch={() => setSearchOpen(true)}
               onOpenMobile={() => setMobileOpen(true)}
               status={status}
+              authUser={authUser}
+              onLogout={onLogout}
             />
 
             {/* Page Canvas (Full-width with generous breathing room) */}
@@ -101,6 +103,5 @@ export default function AppShell({
 
         </div>
       </ToastProvider>
-    </ThemeProvider>
   );
 }
