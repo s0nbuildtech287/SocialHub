@@ -198,6 +198,7 @@ function SocialHubApp() {
       {currentRoute === 'facebook-analytics' && (
         <FacebookAnalyticsTab
           onNavigate={(routeId) => setCurrentRoute(routeId)}
+          activeChannelId={status?.activeChannel?.id}
         />
       )}
 

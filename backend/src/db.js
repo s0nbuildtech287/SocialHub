@@ -102,8 +102,10 @@ export const db = {
   },
   getActiveChannel: () => {
     const channels = initDefaultChannels();
-    return channels.find((c) => (!c.platform || c.platform === 'facebook') && c.isActive) 
-      || channels.find((c) => !c.platform || c.platform === 'facebook') 
+    const fbChannels = channels.filter((c) => !c.platform || c.platform === 'facebook');
+    return fbChannels.find((c) => c.isActive)
+      || fbChannels.find((c) => c.id === 'fb_1492917437245491' || /góc tăng ca/i.test(c.name || ''))
+      || fbChannels[0]
       || channels[0];
   },
   setActiveChannel: (channelId) => {

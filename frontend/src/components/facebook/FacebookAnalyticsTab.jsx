@@ -5,6 +5,8 @@ import {
   MessageCircle, 
   Users, 
   ChevronDown, 
+  ChevronLeft,
+  ChevronRight,
   ExternalLink, 
   RefreshCw, 
   Calendar,
@@ -23,7 +25,7 @@ import {
   CalendarDays
 } from 'lucide-react';
 
-export default function FacebookAnalyticsTab({ onNavigate }) {
+export default function FacebookAnalyticsTab({ onNavigate, activeChannelId }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeMetric, setActiveMetric] = useState('views'); // 'views' | 'engagement' | 'followers'
@@ -34,6 +36,10 @@ export default function FacebookAnalyticsTab({ onNavigate }) {
   const [dateFilterMode, setDateFilterMode] = useState('all'); // 'all' | 'today' | '7days' | '28days' | 'custom'
   const [customDate, setCustomDate] = useState('');
   const [groupByDay, setGroupByDay] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const DAYS_PER_PAGE = 3;
+  const POSTS_PER_PAGE = 5;
 
   const fetchAnalytics = async (showLoading = true) => {
     try {
@@ -48,6 +54,7 @@ export default function FacebookAnalyticsTab({ onNavigate }) {
   };
 
   useEffect(() => {
+    setCurrentPage(1);
     fetchAnalytics(true);
 
     // Tự động cập nhật số liệu mới ngầm mỗi 60 giây
@@ -65,7 +72,11 @@ export default function FacebookAnalyticsTab({ onNavigate }) {
       clearInterval(interval);
       window.removeEventListener('focus', handleFocus);
     };
-  }, []);
+  }, [activeChannelId]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedContentType, dateFilterMode, customDate, groupByDay]);
 
   const metrics = data?.metrics || {
     views: 0,
@@ -171,6 +182,30 @@ export default function FacebookAnalyticsTab({ onNavigate }) {
   }, {});
 
   const groupedDaysList = Object.values(groupedByDate).sort((a, b) => b.rawDate - a.rawDate);
+
+  // Phân trang cho danh sách nội dung
+  const totalItemsForPaging = groupByDay ? groupedDaysList.length : filteredPosts.length;
+  const pageSize = groupByDay ? DAYS_PER_PAGE : POSTS_PER_PAGE;
+  const totalPages = Math.max(1, Math.ceil(totalItemsForPaging / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+
+  const paginatedGroups = groupedDaysList.slice(startIndex, startIndex + DAYS_PER_PAGE);
+  const paginatedPosts = filteredPosts.slice(startIndex, startIndex + POSTS_PER_PAGE);
+
+  const getVisiblePageNumbers = () => {
+    if (totalPages <= 5) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const pages = [1];
+    if (safePage > 3) pages.push('...');
+    const start = Math.max(2, safePage - 1);
+    const end = Math.min(totalPages - 1, safePage + 1);
+    for (let p = start; p <= end; p++) pages.push(p);
+    if (safePage < totalPages - 2) pages.push('...');
+    pages.push(totalPages);
+    return pages;
+  };
 
   // Thống kê năng suất ngày
   const uniqueActiveDays = new Set(allPosts.map(p => new Date(p.created_time).toDateString())).size;
@@ -650,7 +685,7 @@ export default function FacebookAnalyticsTab({ onNavigate }) {
         ) : groupByDay ? (
           /* HIỂN THỊ GOM NHÓM THEO TỪNG NGÀY (THEO DÕI NĂNG SUẤT ĐỀU ĐẶN) */
           <div className="space-y-6">
-            {groupedDaysList.map((group) => {
+            {paginatedGroups.map((group) => {
               const dayPostsCount = group.items.filter(p => p.type === 'post').length;
               const dayStoriesCount = group.items.filter(p => p.type === 'story').length;
               const dayReelsCount = group.items.filter(p => p.type === 'reel').length;
@@ -800,7 +835,7 @@ export default function FacebookAnalyticsTab({ onNavigate }) {
         ) : (
           /* HIỂN THỊ DANH SÁCH PHẲNG LIÊN TỤC */
           <div className="space-y-4">
-            {filteredPosts.map((post) => (
+            {paginatedPosts.map((post) => (
               <div 
                 key={post.id}
                 className="app-card-raised p-4 sm:p-5 flex flex-col sm:flex-row items-start gap-4 hover:border-blue-500/40 transition"
@@ -899,6 +934,62 @@ export default function FacebookAnalyticsTab({ onNavigate }) {
 
               </div>
             ))}
+          </div>
+        )}
+
+        {/* THANH PHÂN TRANG */}
+        {filteredPosts.length > 0 && totalPages > 1 && (
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            <div className="text-slate-500 dark:text-slate-400 font-medium">
+              Trang <b className="text-slate-900 dark:text-white">{safePage}</b> / {totalPages}
+              <span className="mx-1.5 text-slate-300 dark:text-slate-700">·</span>
+              {groupByDay
+                ? `Tổng ${groupedDaysList.length} ngày (${filteredPosts.length} nội dung)`
+                : `Tổng ${filteredPosts.length} nội dung`}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={safePage <= 1}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Trước</span>
+              </button>
+
+              {getVisiblePageNumbers().map((p, idx) =>
+                p === '...' ? (
+                  <span key={`ellipsis-${idx}`} className="px-1.5 text-slate-400 select-none">
+                    ...
+                  </span>
+                ) : (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setCurrentPage(p)}
+                    className={`min-w-[32px] h-8 px-2 rounded-xl font-bold transition cursor-pointer ${
+                      p === safePage
+                        ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25'
+                        : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                )
+              )}
+
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={safePage >= totalPages}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+              >
+                <span>Sau</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         )}
 
