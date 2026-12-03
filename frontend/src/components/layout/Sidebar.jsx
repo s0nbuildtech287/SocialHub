@@ -23,7 +23,8 @@ import {
   Newspaper,
   BarChart3,
   StickyNote,
-  Radar
+  Radar,
+  Clapperboard
 } from 'lucide-react';
 import { PLATFORM_REGISTRY } from '../../config/platformRegistry';
 import ChannelSwitcher from './ChannelSwitcher';
@@ -49,7 +50,8 @@ const ICON_MAP = {
   Newspaper,
   BarChart3,
   StickyNote,
-  Radar
+  Radar,
+  Clapperboard
 };
 
 export default function Sidebar({ 

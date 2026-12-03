@@ -60,7 +60,7 @@ function formatTimeAgo(iso) {
   return new Date(iso).toLocaleDateString('vi-VN');
 }
 
-export default function ShortsRadarTab({ onNavigate }) {
+export default function ShortsRadarTab({ onNavigate, onSendToReupStudio }) {
   const [sourceTab, setSourceTab] = useState('reddit'); // 'reddit' | 'youtube' | 'custom'
 
   // Custom Link / MP4 Upload Tab state
@@ -788,25 +788,47 @@ export default function ShortsRadarTab({ onNavigate }) {
                   <div className="text-xs text-slate-500 dark:text-slate-400">
                     {customResult.script.bgmMood && `🎵 ${customResult.script.bgmMood}`}
                   </div>
-                  {customSavedNote ? (
-                    <button
-                      type="button"
-                      onClick={() => onNavigate && onNavigate('youtube-notes')}
-                      className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Đã lưu · Mở Sổ Tay</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleSaveCustomToNotes}
-                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <BookmarkPlus className="w-3.5 h-3.5" />
-                      <span>Lưu vào Sổ Tay YouTube</span>
-                    </button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {onSendToReupStudio && (videoFile || customResolvedInfo?.videoUrl) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSendToReupStudio({
+                            videoFile: videoFile || null,
+                            videoUrl: !videoFile ? customResolvedInfo?.videoUrl || '' : '',
+                            sourceLabel: videoFile?.name || customResolvedInfo?.platformLabel || 'Clip nguồn',
+                            title: customResult.script.titles?.[0] || customTitle || '',
+                            fullScript: customResult.script.fullScript || '',
+                            subtitleCues: customResult.script.subtitleCues || [],
+                            commentQuestion: customResult.script.commentQuestion || ''
+                          })
+                        }
+                        className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
+                      >
+                        <Film className="w-3.5 h-3.5" />
+                        <span>Đưa sang Xưởng Dựng</span>
+                      </button>
+                    )}
+                    {customSavedNote ? (
+                      <button
+                        type="button"
+                        onClick={() => onNavigate && onNavigate('youtube-notes')}
+                        className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Đã lưu · Mở Sổ Tay</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleSaveCustomToNotes}
+                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <BookmarkPlus className="w-3.5 h-3.5" />
+                        <span>Lưu vào Sổ Tay YouTube</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             ) : (
@@ -1423,7 +1445,28 @@ export default function ShortsRadarTab({ onNavigate }) {
                       </a>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {onSendToReupStudio && activeClip.videoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const sc = scriptResult.script;
+                            setActiveClip(null);
+                            onSendToReupStudio({
+                              videoUrl: activeClip.videoUrl,
+                              sourceLabel: `Reddit r/${activeClip.subreddit}`,
+                              title: sc.titles?.[0] || activeClip.title,
+                              fullScript: sc.fullScript || '',
+                              subtitleCues: sc.subtitleCues || [],
+                              commentQuestion: sc.commentQuestion || ''
+                            });
+                          }}
+                          className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
+                        >
+                          <Film className="w-3.5 h-3.5" />
+                          <span>Đưa sang Xưởng Dựng</span>
+                        </button>
+                      )}
                       {savedToNote ? (
                         <button
                           type="button"

@@ -14,6 +14,7 @@ import AffiliateHubTab from './components/affiliate/AffiliateHubTab';
 import YouTubeComicStudioTab from './components/youtube/YouTubeComicStudioTab';
 import YouTubeChannelHubTab from './components/youtube/YouTubeChannelHubTab';
 import ShortsRadarTab from './components/youtube/ShortsRadarTab';
+import ReupShortsStudioTab from './components/youtube/ReupShortsStudioTab';
 import SocialNotepadTab from './components/notes/SocialNotepadTab';
 import PlaceholderPage from './components/common/PlaceholderPage';
 import LandingPage from './components/landing/LandingPage';
@@ -32,6 +33,7 @@ function SocialHubApp() {
   const [currentRoute, setCurrentRoute] = useState('dashboard');
   const [status, setStatus] = useState(null);
   const [prefill, setPrefill] = useState(null);
+  const [reupPrefill, setReupPrefill] = useState(null);
 
   const fetchStatus = async () => {
     try {
@@ -229,7 +231,22 @@ function SocialHubApp() {
 
       {/* 5.3.1 YouTube: Radar Săn Clip Shorts Viral */}
       {currentRoute === 'youtube-shorts-radar' && (
-        <ShortsRadarTab onNavigate={(routeId) => setCurrentRoute(routeId)} />
+        <ShortsRadarTab
+          onNavigate={(routeId) => setCurrentRoute(routeId)}
+          onSendToReupStudio={(data) => {
+            setReupPrefill(data);
+            setCurrentRoute('youtube-comment-studio');
+          }}
+        />
+      )}
+
+      {/* 5.3.2 YouTube: Xưởng Reup & Thuyết Minh Shorts (Style Hùng Tích Cực) */}
+      {currentRoute === 'youtube-comment-studio' && (
+        <ReupShortsStudioTab
+          prefill={reupPrefill}
+          status={status}
+          onNavigate={(routeId) => setCurrentRoute(routeId)}
+        />
       )}
 
       {/* 5.3.2 YouTube: Sổ Tay Ghi Chú Cá Nhân Tự Do */}

@@ -1,0 +1,426 @@
+import sys
+import os
+import json
+import re
+import math
+import time
+import shutil
+import asyncio
+import argparse
+import subprocess
+import urllib.request
+
+try:
+    import edge_tts
+except ImportError:
+    edge_tts = None
+
+
+def probe_media_info(file_path, ffmpeg_exe='ffmpeg'):
+    """Return (duration_sec, width, height, has_audio) by parsing ffmpeg -i output."""
+    cmd = [ffmpeg_exe, '-i', file_path]
+    res = subprocess.run(cmd, stderr=subprocess.PIPE, stdout=subprocess.PIPE, text=True, errors='ignore')
+    err = res.stderr or ''
+
+    dur = 10.0
+    m_dur = re.search(r'Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)', err)
+    if m_dur:
+        dur = float(m_dur.group(1)) * 3600 + float(m_dur.group(2)) * 60 + float(m_dur.group(3))
+
+    w, h = 1080, 1920
+    # Match video stream dimensions e.g. "720x1280" or "1920x1080"
+    for line in err.splitlines():
+        if 'Video:' in line:
+            m_wh = re.search(r'(\d{3,5})x(\d{3,5})', line)
+            if m_wh:
+                w, h = int(m_wh.group(1)), int(m_wh.group(2))
+                break
+
+    has_audio = 'Audio:' in err
+    return max(0.5, dur), w, h, has_audio
+
+
+async def generate_edge_tts(text, voice, out_path, rate='+5%'):
+    """Synthesize Edge-TTS audio AND capture exact SentenceBoundary timestamps."""
+    if edge_tts is None:
+        raise RuntimeError('edge-tts chua duoc cai dat trong Python.')
+
+    max_attempts = 6
+    last_err = None
+    for attempt in range(max_attempts):
+        try:
+            comm = edge_tts.Communicate(text, voice, rate=rate)
+            boundaries = []
+            audio_chunks = []
+            async for chunk in comm.stream():
+                ctype = chunk.get('type')
+                if ctype == 'audio':
+                    audio_chunks.append(chunk['data'])
+                elif ctype in ('SentenceBoundary', 'WordBoundary'):
+                    off_sec = float(chunk.get('offset', 0)) / 1e7
+                    dur_sec = float(chunk.get('duration', 0)) / 1e7
+                    txt = str(chunk.get('text', '')).strip()
+                    if txt and dur_sec > 0:
+                        boundaries.append((off_sec, dur_sec, txt))
+            if audio_chunks:
+                with open(out_path, 'wb') as f:
+                    for b in audio_chunks:
+                        f.write(b)
+                if os.path.exists(out_path) and os.path.getsize(out_path) > 300:
+                    return boundaries
+        except Exception as e:
+            last_err = e
+            if attempt < max_attempts - 1:
+                await asyncio.sleep(0.8 * (attempt + 1))
+    raise RuntimeError(f'Khong the tao giong AI ({voice}): {last_err}')
+
+
+def split_script_to_cues(script_text, max_words=6):
+    """Split Vietnamese/English narration cleanly into short 4-6 word subtitle lines."""
+    text = re.sub(r'\s+', ' ', str(script_text or '')).strip()
+    if not text:
+        return []
+    # Split first by natural punctuation pauses
+    clauses = [c.strip() for c in re.split(r'(?<=[.,!?;:…])\s+', text) if c.strip()]
+    cues = []
+    for clause in clauses:
+        words = clause.split()
+        if len(words) <= max_words:
+            cues.append(clause)
+        else:
+            idx = 0
+            while idx < len(words):
+                rem = len(words) - idx
+                if rem <= max_words:
+                    chunk = words[idx:]
+                    idx = len(words)
+                elif rem <= max_words + 2:
+                    # Balance last two chunks so no lonely 1-word orphan line
+                    split_at = math.ceil(rem / 2)
+                    chunk = words[idx:idx + split_at]
+                    idx += split_at
+                else:
+                    chunk = words[idx:idx + max_words]
+                    idx += max_words
+                cues.append(' '.join(chunk))
+    return [c.strip() for c in cues if c.strip()]
+
+
+def fmt_ass_time(seconds):
+    sec = max(0.0, float(seconds))
+    h = int(sec // 3600)
+    m = int((sec % 3600) // 60)
+    s = sec % 60
+    return f'{h}:{m:02d}:{s:05.2f}'
+
+
+def build_ass_subtitles(cues, total_voice_dur, out_ass_path, position='center', font_size=60, sentence_boundaries=None):
+    """Generate crisp white bold text with thick black outline (Hung Tich Cuc signature style).
+    If sentence_boundaries from Edge-TTS are provided, slice each sentence verbatim into 4-6 word
+    chunks anchored tightly to its exact millisecond start/end timestamp (zero drift!).
+    """
+    # Alignment: 2 = bottom-center with MarginV
+    # 'center' (sweet spot ~64% down: below main subject face/hands, well above Shorts bottom UI) -> MarginV=680
+    # 'bottom' (lower ~77% down: right above Shorts UI overlay) -> MarginV=440
+    alignment = 2
+    margin_v = 680 if position == 'center' else 440
+
+    header = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,{font_size},&H00FFFFFF,&H0000FFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,{alignment},70,70,{margin_v},1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    timed_events = []
+
+    if sentence_boundaries:
+        # Exact millisecond sentence-anchored subtitle splitting (100% verbatim match with voice!)
+        for s_start, s_dur, s_text in sentence_boundaries:
+            sub_chunks = split_script_to_cues(s_text, max_words=6)
+            if not sub_chunks:
+                continue
+            weights = [max(3, len(c)) for c in sub_chunks]
+            total_w = sum(weights)
+            cur = s_start
+            for idx, (chunk, w) in enumerate(zip(sub_chunks, weights)):
+                seg = s_dur * (w / total_w)
+                end = (cur + seg) if idx < len(sub_chunks) - 1 else (s_start + s_dur)
+                timed_events.append((cur, end, chunk))
+                cur = end
+    else:
+        clean_cues = [str(c).replace('\r', ' ').replace('\n', ' ').strip() for c in cues if str(c).strip()]
+        if clean_cues:
+            weights = [max(4, len(c)) for c in clean_cues]
+            total_w = sum(weights)
+            start_pad = 0.08
+            usable_dur = max(1.0, total_voice_dur - start_pad - 0.05)
+            cur = start_pad
+            for idx, (cue, w) in enumerate(zip(clean_cues, weights)):
+                seg_dur = usable_dur * (w / total_w)
+                nxt = cur + seg_dur if idx < len(clean_cues) - 1 else total_voice_dur
+                timed_events.append((cur, nxt, cue))
+                cur = nxt
+
+    lines = []
+    for st, en, txt in timed_events:
+        safe_txt = txt.replace('\\', '\\\\').replace('{', '\\{').replace('}', '\\}')
+        lines.append(f'Dialogue: 0,{fmt_ass_time(st)},{fmt_ass_time(en)},Default,,0,0,0,,{safe_txt}')
+
+    with open(out_ass_path, 'w', encoding='utf-8') as f:
+        f.write(header + '\n'.join(lines) + ('\n' if lines else ''))
+    return len(timed_events)
+
+
+def render_reup_shorts(config):
+    ffmpeg_exe = config.get('ffmpegPath', 'ffmpeg')
+    video_path = config.get('videoPath')
+    video_url = config.get('videoUrl')
+    output_path = config['outputPath']
+
+    voice_mode = config.get('voiceMode', 'ai_voice')  # 'ai_voice' | 'recorded_audio'
+    voice_name = config.get('voiceName', 'vi-VN-NamMinhNeural')
+    voice_rate = config.get('voiceRate', '+5%')
+    recorded_audio_path = config.get('recordedAudioPath')
+
+    full_script = str(config.get('fullScript', '')).strip()
+    subtitle_cues = config.get('subtitleCues') or []
+    show_subtitles = bool(config.get('showSubtitles', True))
+    subtitle_position = config.get('subtitlePosition', 'center')  # 'center' | 'bottom'
+    subtitle_font_size = int(config.get('subtitleFontSize', 60))
+
+    blur_top_pct = max(0, min(30, int(config.get('blurTopPct', 0))))
+    blur_bottom_pct = max(0, min(30, int(config.get('blurBottomPct', 0))))
+    flip_horizontal = bool(config.get('flipHorizontal', False))
+    zoom_percent = max(100, min(120, int(config.get('zoomPercent', 100))))
+    original_audio_vol = max(0.0, min(1.0, float(config.get('originalAudioVolume', 0.0))))
+
+    bgm_preset = config.get('bgmPreset', 'none')
+    bgm_volume = max(0.0, min(0.5, float(config.get('bgmVolume', 0.15))))
+
+    temp_dir = os.path.join(os.path.dirname(output_path), f'temp_reup_{int(time.time() * 1000)}_{os.getpid()}')
+    os.makedirs(temp_dir, exist_ok=True)
+
+    try:
+        # 1. Resolve source video (local path or download remote URL)
+        src_video = video_path
+        if (not src_video or not os.path.exists(src_video)) and video_url:
+            src_video = os.path.join(temp_dir, 'downloaded_source.mp4')
+            req = urllib.request.Request(video_url, headers={'User-Agent': 'Mozilla/5.0'})
+            with urllib.request.urlopen(req, timeout=45) as resp, open(src_video, 'wb') as out_f:
+                shutil.copyfileobj(resp, out_f)
+
+        if not src_video or not os.path.exists(src_video):
+            raise ValueError('Khong tim thay file video nguon.')
+
+        src_dur, src_w, src_h, src_has_audio = probe_media_info(src_video, ffmpeg_exe)
+
+        # 2. Prepare voiceover audio track
+        voice_wav = os.path.join(temp_dir, 'voice_norm.mp3')
+        sentence_boundaries = None
+        if voice_mode == 'recorded_audio' and recorded_audio_path and os.path.exists(recorded_audio_path):
+            # Normalize recorded mic audio (webm/wav/mp3) for crisp broadcast clarity
+            cmd_norm = [
+                ffmpeg_exe, '-y', '-i', recorded_audio_path,
+                '-af', 'highpass=f=80,acompressor=threshold=-18dB:ratio=3:attack=5:release=60,volume=1.35',
+                '-c:a', 'libmp3lame', '-b:a', '192k', '-ar', '44100', '-ac', '2',
+                voice_wav
+            ]
+            subprocess.run(cmd_norm, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            if not full_script:
+                raise ValueError('Vui long nhap loi thuyet minh hoac thu am giong that.')
+            raw_tts = os.path.join(temp_dir, 'voice_raw.mp3')
+            sentence_boundaries = asyncio.run(generate_edge_tts(full_script, voice_name, raw_tts, rate=voice_rate))
+            cmd_std = [
+                ffmpeg_exe, '-y', '-i', raw_tts,
+                '-c:a', 'libmp3lame', '-b:a', '192k', '-ar', '44100', '-ac', '2',
+                voice_wav
+            ]
+            subprocess.run(cmd_std, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        voice_dur, _, _, _ = probe_media_info(voice_wav, ffmpeg_exe)
+        target_dur = max(3.5, voice_dur + 0.45)
+
+        # 3. Build subtitle cues & ASS file
+        if isinstance(subtitle_cues, str):
+            subtitle_cues = [l.strip() for l in subtitle_cues.splitlines() if l.strip()]
+        if not subtitle_cues and full_script:
+            subtitle_cues = split_script_to_cues(full_script, max_words=6)
+
+        ass_name = 'subs.ass'
+        ass_path = os.path.join(temp_dir, ass_name)
+        rendered_sub_count = 0
+        if show_subtitles and (sentence_boundaries or subtitle_cues):
+            # In AI voice mode with exact Edge-TTS boundaries, always prefer exact verbatim sentence-synced cues
+            # so on-screen subtitles match spoken words 100% word-for-word with zero drift!
+            rendered_sub_count = build_ass_subtitles(
+                subtitle_cues,
+                voice_dur,
+                ass_path,
+                position=subtitle_position,
+                font_size=subtitle_font_size,
+                sentence_boundaries=sentence_boundaries if (voice_mode == 'ai_voice' and sentence_boundaries) else None
+            )
+        else:
+            show_subtitles = False
+
+        # 4. Resolve optional BGM file
+        bgm_file = None
+        if bgm_preset and bgm_preset != 'none':
+            assets_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../assets/bgm'))
+            cand = os.path.join(assets_dir, f'{bgm_preset}.mp3')
+            if os.path.exists(cand):
+                bgm_file = cand
+
+        # 5. Assemble FFmpeg filter_complex for 1080x1920 vertical Shorts
+        TW, TH = 1080, 1920
+        v_filters = []
+
+        # Base orientation framing
+        is_portrait = src_h > src_w
+        if is_portrait:
+            # Fill 1080x1920 cleanly with optional subtle zoom
+            zoom_w = int(TW * zoom_percent / 100)
+            zoom_h = int(TH * zoom_percent / 100)
+            v_filters.append(
+                f'[0:v]scale={zoom_w}:{zoom_h}:force_original_aspect_ratio=increase,'
+                f'crop={TW}:{TH},setsar=1[vbase]'
+            )
+        else:
+            # Blurred zoomed background + crisp centered foreground (classic Shorts look for landscape clips)
+            fg_w = int(TW * zoom_percent / 100)
+            v_filters.append(
+                f'[0:v]split=2[bgsrc][fgsrc];'
+                f'[bgsrc]scale={TW}:{TH}:force_original_aspect_ratio=increase,crop={TW}:{TH},gblur=sigma=28,eq=brightness=-0.15[bg];'
+                f'[fgsrc]scale={fg_w}:-2:flags=lanczos,crop=min(iw\\,{TW}):min(ih\\,{TH})[fg];'
+                f'[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1[vbase]'
+            )
+
+        cur_v = 'vbase'
+
+        if flip_horizontal:
+            v_filters.append(f'[{cur_v}]hflip[vflip]')
+            cur_v = 'vflip'
+
+        # Optional top blur strip (hides Chinese/foreign top banner on Douyin/TikTok clips)
+        if blur_top_pct > 0:
+            bh = max(32, int(TH * blur_top_pct / 100))
+            v_filters.append(
+                f'[{cur_v}]split=2[vt_main][vt_src];'
+                f'[vt_src]crop={TW}:{bh}:0:0,boxblur=18:2[vt_blur];'
+                f'[vt_main][vt_blur]overlay=0:0[vtop]'
+            )
+            cur_v = 'vtop'
+
+        # Optional bottom blur strip
+        if blur_bottom_pct > 0:
+            bh = max(32, int(TH * blur_bottom_pct / 100))
+            by = TH - bh
+            v_filters.append(
+                f'[{cur_v}]split=2[vb_main][vb_src];'
+                f'[vb_src]crop={TW}:{bh}:0:{by},boxblur=18:2[vb_blur];'
+                f'[vb_main][vb_blur]overlay=0:{by}[vbot]'
+            )
+            cur_v = 'vbot'
+
+        # Burn ASS subtitles (relative path inside cwd=temp_dir avoids Windows drive-letter colon escaping!)
+        if show_subtitles:
+            v_filters.append(f'[{cur_v}]ass={ass_name}[vout]')
+            cur_v = 'vout'
+        else:
+            v_filters.append(f'[{cur_v}]null[vout]')
+            cur_v = 'vout'
+
+        # Audio inputs & mixing
+        cmd = [ffmpeg_exe, '-y']
+        if src_dur < target_dur:
+            cmd.extend(['-stream_loop', '-1'])
+        cmd.extend(['-i', os.path.abspath(src_video)])        # input 0: source video
+        cmd.extend(['-i', os.path.abspath(voice_wav)])        # input 1: narration voice
+
+        audio_mix_inputs = []
+        a_filters = []
+
+        # Voiceover track (input 1)
+        a_filters.append('[1:a]volume=1.0[avoice]')
+        audio_mix_inputs.append('[avoice]')
+
+        # Optional original clip audio (if requested > 0 and source has audio)
+        if original_audio_vol > 0.01 and src_has_audio:
+            a_filters.append(f'[0:a]volume={original_audio_vol:.2f}[aorig]')
+            audio_mix_inputs.append('[aorig]')
+
+        # Optional BGM track (input 2)
+        if bgm_file:
+            cmd.extend(['-stream_loop', '-1', '-i', os.path.abspath(bgm_file)])
+            fade_st = max(0.5, target_dur - 2.2)
+            a_filters.append(f'[2:a]volume={bgm_volume:.2f},afade=t=out:st={fade_st:.2f}:d=2.2[abgm]')
+            audio_mix_inputs.append('[abgm]')
+
+        if len(audio_mix_inputs) > 1:
+            a_filters.append(
+                f"{''.join(audio_mix_inputs)}amix=inputs={len(audio_mix_inputs)}:duration=first,volume={len(audio_mix_inputs) * 0.75:.2f}[aout]"
+            )
+        else:
+            a_filters.append('[avoice]anull[aout]')
+
+        full_filter = ';'.join(v_filters + a_filters)
+
+        cmd.extend([
+            '-filter_complex', full_filter,
+            '-map', '[vout]',
+            '-map', '[aout]',
+            '-t', f'{target_dur:.2f}',
+            '-r', '30',
+            '-c:v', 'libx264',
+            '-preset', 'veryfast',
+            '-crf', '22',
+            '-pix_fmt', 'yuv420p',
+            '-c:a', 'aac',
+            '-b:a', '192k',
+            '-movflags', '+faststart',
+            os.path.abspath(output_path)
+        ])
+
+        render_res = subprocess.run(cmd, cwd=temp_dir, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors='ignore')
+        if render_res.returncode != 0 or not os.path.exists(output_path):
+            raise RuntimeError(f'FFmpeg render failed: {(render_res.stderr or "")[-600:]}')
+
+        # 6. Export clean thumbnail JPEG from rendered video (around 1.5s)
+        thumb_path = os.path.splitext(output_path)[0] + '_thumb.jpg'
+        thumb_ts = min(1.5, max(0.2, target_dur * 0.25))
+        subprocess.run(
+            [
+                ffmpeg_exe, '-y', '-ss', f'{thumb_ts:.2f}', '-i', os.path.abspath(output_path),
+                '-frames:v', '1', '-q:v', '2', os.path.abspath(thumb_path)
+            ],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False
+        )
+
+        print(json.dumps({
+            'success': True,
+            'totalDuration': round(target_dur, 2),
+            'voiceDuration': round(voice_dur, 2),
+            'sourceDuration': round(src_dur, 2),
+            'subtitlesCount': rendered_sub_count if show_subtitles else 0,
+            'hasThumb': os.path.exists(thumb_path)
+        }))
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--config', required=True)
+    args = parser.parse_args()
+    with open(args.config, 'r', encoding='utf-8') as f:
+        cfg = json.load(f)
+    render_reup_shorts(cfg)

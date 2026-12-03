@@ -15,6 +15,7 @@ import { generateContentIdeas, generateComicStoryScript, scanComicImage } from '
 import { NEWS_SOURCES, fetchNewsFeed, scrapeArticleFromUrl, rewriteNewsToSocialPost } from './services/newsService.js';
 import { scrapePagePosts } from './services/facebookSpyService.js';
 import { renderComicToShortsVideo } from './services/videoGeneratorService.js';
+import { renderReupShortsVideo } from './services/reupVideoService.js';
 import { getYoutubeAuthUrl, handleYoutubeCallback, uploadYoutubeShorts, getYoutubeChannelData } from './services/youtubeService.js';
 import {
   REDDIT_CATEGORIES,
@@ -808,6 +809,83 @@ app.post('/api/shorts-radar/analyze-video', upload.single('video'), async (req, 
     }
   }
 });
+
+// 5.11 Xưởng Reup & Thuyết Minh Shorts (Kiểu Hùng Tích Cực: Phụ đề giữa màn hình + Ghi âm thật / AI Voice)
+app.post(
+  '/api/youtube/render-reup-shorts',
+  upload.fields([
+    { name: 'video', maxCount: 1 },
+    { name: 'audio', maxCount: 1 }
+  ]),
+  async (req, res) => {
+    const uploadedVideoPath = req.files?.video?.[0]?.path || null;
+    const uploadedAudioPath = req.files?.audio?.[0]?.path || null;
+    try {
+      const {
+        videoUrl,
+        voiceMode = 'ai_voice',
+        voiceName = 'vi-VN-NamMinhNeural',
+        voiceRate = '+5%',
+        fullScript = '',
+        subtitleCues = '[]',
+        showSubtitles = 'true',
+        subtitlePosition = 'center',
+        subtitleFontSize = '60',
+        blurTopPct = '0',
+        blurBottomPct = '0',
+        flipHorizontal = 'false',
+        zoomPercent = '100',
+        originalAudioVolume = '0',
+        bgmPreset = 'warm_acoustic',
+        bgmVolume = '0.15'
+      } = req.body || {};
+
+      let parsedCues = [];
+      if (Array.isArray(subtitleCues)) {
+        parsedCues = subtitleCues;
+      } else if (typeof subtitleCues === 'string') {
+        try {
+          parsedCues = JSON.parse(subtitleCues);
+        } catch {
+          parsedCues = subtitleCues.split('\n').map((s) => s.trim()).filter(Boolean);
+        }
+      }
+
+      const result = await renderReupShortsVideo({
+        videoPath: uploadedVideoPath,
+        videoUrl: videoUrl || null,
+        voiceMode,
+        voiceName,
+        voiceRate,
+        recordedAudioPath: uploadedAudioPath,
+        fullScript,
+        subtitleCues: parsedCues,
+        showSubtitles,
+        subtitlePosition,
+        subtitleFontSize,
+        blurTopPct,
+        blurBottomPct,
+        flipHorizontal,
+        zoomPercent,
+        originalAudioVolume,
+        bgmPreset,
+        bgmVolume
+      });
+
+      res.json(result);
+    } catch (err) {
+      console.error('Lỗi render Reup Shorts:', err.message);
+      res.status(500).json({ error: err.message });
+    } finally {
+      if (uploadedVideoPath && fs.existsSync(uploadedVideoPath)) {
+        try { fs.unlinkSync(uploadedVideoPath); } catch {}
+      }
+      if (uploadedAudioPath && fs.existsSync(uploadedAudioPath)) {
+        try { fs.unlinkSync(uploadedAudioPath); } catch {}
+      }
+    }
+  }
+);
 
 // 6. Đăng bài lên kênh đang chọn (hoặc kênh chỉ định) - Tự động nhận diện Post thường hoặc Reel
 app.post('/api/posts/publish', upload.any(), async (req, res) => {

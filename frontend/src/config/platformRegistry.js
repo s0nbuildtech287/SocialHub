@@ -145,17 +145,12 @@ export const PLATFORM_REGISTRY = {
         },
         { 
           id: 'youtube-comment-studio', 
-          label: 'Xưởng Reup & Đọc Comment', 
-          icon: 'MessageSquare', 
-          badge: null, 
-          status: 'soon',
+          label: 'Xưởng Reup & Thuyết Minh', 
+          icon: 'Clapperboard', 
+          badge: 'Mới', 
+          status: 'active',
           platform: 'youtube',
-          description: 'Tự động chuyển các bài đăng, bình luận thảo luận nổi bật trên mạng xã hội thành video ngắn có giọng đọc truyền cảm.',
-          features: [
-            'Cào bình luận hài hước / viral từ mạng xã hội',
-            'Tạo video dạng ảnh chụp bình luận kèm giọng đọc AI',
-            'Xuất định dạng Shorts 9:16 tối ưu giữ chân người xem'
-          ]
+          description: 'Dựng video Shorts 1080x1920 phong cách Hùng Tích Cực: ghép giọng thật / AI Voice, đốt phụ đề giữa màn hình, làm mờ chữ gốc và đẩy thẳng YouTube.'
         },
         { 
           id: 'youtube-notes', 

@@ -414,6 +414,37 @@ function parseJsonSafe(raw) {
   }
 }
 
+function splitVerbatimToSubtitleCues(scriptText, maxWords = 6) {
+  const clean = String(scriptText || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
+  const clauses = clean.split(/(?<=[.,!?;:…])\s+/).filter(Boolean);
+  const cues = [];
+  for (const clause of clauses) {
+    const words = clause.split(' ').filter(Boolean);
+    if (words.length <= maxWords) {
+      cues.push(clause);
+    } else {
+      let idx = 0;
+      while (idx < words.length) {
+        const rem = words.length - idx;
+        if (rem <= maxWords) {
+          cues.push(words.slice(idx).join(' '));
+          break;
+        }
+        if (rem <= maxWords + 2) {
+          const splitAt = Math.ceil(rem / 2);
+          cues.push(words.slice(idx, idx + splitAt).join(' '));
+          idx += splitAt;
+        } else {
+          cues.push(words.slice(idx, idx + maxWords).join(' '));
+          idx += maxWords;
+        }
+      }
+    }
+  }
+  return cues.map((c) => c.trim()).filter(Boolean);
+}
+
 export async function generateShortsCommentaryScript({
   title,
   source = 'reddit',
@@ -498,6 +529,8 @@ Trả về DUY NHẤT JSON chuẩn (không bọc markdown ngoài JSON):
         const text = res.data?.candidates?.[0]?.content?.parts?.[0]?.text;
         const parsed = parseJsonSafe(text);
         if (parsed && parsed.fullScript) {
+          // Always slice subtitles VERBATIM from fullScript so on-screen text matches spoken words 100%
+          parsed.subtitleCues = splitVerbatimToSubtitleCues(parsed.fullScript, 6);
           return {
             success: true,
             model,
@@ -763,6 +796,7 @@ Trả về DUY NHẤT JSON chuẩn (không bọc markdown ngoài JSON):
         const text = res.data?.candidates?.[0]?.content?.parts?.[0]?.text;
         const parsed = parseJsonSafe(text);
         if (parsed && parsed.fullScript) {
+          parsed.subtitleCues = splitVerbatimToSubtitleCues(parsed.fullScript, 6);
           return {
             success: true,
             model,
