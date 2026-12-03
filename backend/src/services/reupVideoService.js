@@ -8,7 +8,88 @@ const __dirname = path.dirname(__filename);
 const ffmpegBinary = path.join(__dirname, '../../bin/ffmpeg.exe');
 const ffmpegPath = fs.existsSync(ffmpegBinary) ? ffmpegBinary : 'ffmpeg';
 const uploadsDir = path.join(__dirname, '../../uploads');
+const previewsDir = path.join(uploadsDir, 'voice_previews');
 const pythonScript = path.join(__dirname, 'reup_engine.py');
+const vieneuHelperScript = path.join(__dirname, 'vieneu_helper.py');
+
+if (!fs.existsSync(previewsDir)) {
+  fs.mkdirSync(previewsDir, { recursive: true });
+}
+
+export const VIENEU_PRESET_VOICES = [
+  { id: 'Hải Đăng', label: '⭐ Hải Đăng — Nam · Bắc · Tự nhiên (Mặc định)' },
+  { id: 'Thiện Minh', label: '⭐ Thiện Minh — Nam · Bắc · Kể chuyện' },
+  { id: 'Adam bựa', label: '⭐ Adam bựa — Nam · Bắc · Tự nhiên giải trí' },
+  { id: 'Thiền Tâm Đức', label: '⭐ Thiền Tâm Đức — Nam · Bắc · Trầm ấm kể chuyện' },
+  { id: 'Trúc Ly', label: '⭐ Trúc Ly — Nữ · Bắc · Tự nhiên' },
+  { id: 'Mai Anh', label: '⭐ Mai Anh — Nữ · Bắc · Tin tức' },
+  { id: 'Thùy Dung', label: '⭐ Thùy Dung — Nữ · Nam · Tin tức' },
+  { id: 'Ngọc Huyền', label: '⭐ Ngọc Huyền — Nữ · Bắc · Tự nhiên' },
+  { id: 'Quang Sơn', label: '⭐ Quang Sơn — Nam · Trung · Tự nhiên' },
+  { id: 'Ngọc Trân', label: '⭐ Ngọc Trân — Nữ · Trung · Tự nhiên' },
+  { id: 'Thái Sơn', label: 'Thái Sơn — Nam · Nam · Kể chuyện' },
+  { id: 'Thanh Bình', label: 'Thanh Bình — Nam · Bắc · Kể chuyện' },
+  { id: 'Minh Đức', label: 'Minh Đức — Nam · Bắc · Tin tức' },
+  { id: 'Phạm Tuyên', label: 'Phạm Tuyên — Nam · Bắc · Tự nhiên' },
+  { id: 'Xuân Vĩnh', label: 'Xuân Vĩnh — Nam · Bắc · Tự nhiên' },
+  { id: 'Quốc Tuấn', label: 'Quốc Tuấn — Nam · Bắc · Tự nhiên' },
+  { id: 'Adam', label: 'Adam — Nam · Nam · Tự nhiên' },
+  { id: 'Minh Triết', label: 'Minh Triết — Nam · Nam · Tin tức' },
+  { id: 'Đức Trí', label: 'Đức Trí — Nam · Nam · Đọc truyện' },
+  { id: 'Ngọc Linh', label: 'Ngọc Linh — Nữ · Bắc · Kể chuyện' },
+  { id: 'Quỳnh Anh', label: 'Quỳnh Anh — Nữ · Bắc · Đọc truyện' },
+  { id: 'Đoan Trang', label: 'Đoan Trang — Nữ · Bắc · Tự nhiên' },
+  { id: 'Thục Đoan', label: 'Thục Đoan — Nữ · Nam · Kể chuyện' },
+  { id: 'Mỹ Duyên', label: 'Mỹ Duyên — Nữ · Nam · Đọc truyện' },
+  { id: 'Kim Thanh', label: 'Kim Thanh — Nữ · Nam · Đọc truyện' }
+];
+
+export function previewVieneuVoice({ voice = 'Thiện Minh', text = 'Xin chào, chào mừng bạn đến với kênh Ngó Quanh Thế Giới.' } = {}) {
+  return new Promise((resolve, reject) => {
+    const cleanVoice = String(voice || 'Thiện Minh').replace(/^vieneu:/, '').trim();
+    const safeSlug = Buffer.from(cleanVoice).toString('hex').slice(0, 24);
+    const filename = `vieneu_preview_${safeSlug}.mp3`;
+    const outPath = path.join(previewsDir, filename);
+
+    // Return cached preview instantly if using default text
+    if (fs.existsSync(outPath) && fs.statSync(outPath).size > 1000 && text.includes('Ngó Quanh Thế Giới')) {
+      return resolve({
+        success: true,
+        cached: true,
+        voice: cleanVoice,
+        audioUrl: `/uploads/voice_previews/${filename}`
+      });
+    }
+
+    const py = spawn(
+      'python',
+      [
+        vieneuHelperScript,
+        '--preview',
+        '--voice', cleanVoice,
+        '--text', text,
+        '--out', outPath,
+        '--ffmpeg', ffmpegPath
+      ],
+      { windowsHide: true }
+    );
+
+    let stderr = '';
+    py.stderr.on('data', (d) => { stderr += d.toString(); });
+    py.on('close', (code) => {
+      if (code !== 0 || !fs.existsSync(outPath)) {
+        return reject(new Error(stderr || 'Không thể tạo bản nghe thử VieNeu.'));
+      }
+      resolve({
+        success: true,
+        cached: false,
+        voice: cleanVoice,
+        audioUrl: `/uploads/voice_previews/${filename}?t=${Date.now()}`
+      });
+    });
+    py.on('error', (err) => reject(err));
+  });
+}
 
 export function renderReupShortsVideo(options = {}) {
   return new Promise((resolve, reject) => {
@@ -19,6 +100,7 @@ export function renderReupShortsVideo(options = {}) {
       voiceName = 'vi-VN-NamMinhNeural',
       voiceRate = '+5%',
       recordedAudioPath = null,
+      refAudioPath = null,
       fullScript = '',
       subtitleCues = [],
       showSubtitles = true,
@@ -49,6 +131,7 @@ export function renderReupShortsVideo(options = {}) {
       voiceName,
       voiceRate,
       recordedAudioPath: recordedAudioPath && fs.existsSync(recordedAudioPath) ? recordedAudioPath : null,
+      refAudioPath: refAudioPath && fs.existsSync(refAudioPath) ? refAudioPath : null,
       fullScript,
       subtitleCues,
       showSubtitles: showSubtitles !== false && showSubtitles !== 'false',

@@ -185,10 +185,11 @@ def render_reup_shorts(config):
     video_url = config.get('videoUrl')
     output_path = config['outputPath']
 
-    voice_mode = config.get('voiceMode', 'ai_voice')  # 'ai_voice' | 'recorded_audio'
+    voice_mode = config.get('voiceMode', 'ai_voice')  # 'ai_voice' | 'vieneu' | 'vieneu_clone' | 'recorded_audio'
     voice_name = config.get('voiceName', 'vi-VN-NamMinhNeural')
     voice_rate = config.get('voiceRate', '+5%')
     recorded_audio_path = config.get('recordedAudioPath')
+    ref_audio_path = config.get('refAudioPath')
 
     full_script = str(config.get('fullScript', '')).strip()
     subtitle_cues = config.get('subtitleCues') or []
@@ -234,6 +235,64 @@ def render_reup_shorts(config):
                 voice_wav
             ]
             subprocess.run(cmd_norm, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        elif voice_mode in ('vieneu', 'vieneu_clone') or str(voice_name).startswith('vieneu:'):
+            if not full_script:
+                raise ValueError('Vui long nhap loi thuyet minh cho VieNeu-TTS.')
+            if voice_mode == 'vieneu_clone' and (not ref_audio_path or not os.path.exists(ref_audio_path)):
+                raise ValueError('Vui long tai len hoac ghi am file giong mau 3-10 giay de clone.')
+
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            from vieneu_helper import synthesize_vieneu
+
+            # Parse voice_rate e.g. '+5%' -> 1.05
+            rate_factor = 1.0
+            m_rate = re.match(r'^([+-]?\d+)%$', str(voice_rate).strip())
+            if m_rate:
+                rate_factor = max(0.8, min(1.3, 1.0 + int(m_rate.group(1)) / 100.0))
+
+            # Synthesize sentence-by-sentence so we get EXACT millisecond boundaries for zero-drift subtitles
+            raw_sentences = [s.strip() for s in re.split(r'(?<=[.!?…])\s+', re.sub(r'\s+', ' ', full_script).strip()) if s.strip()]
+            if not raw_sentences:
+                raw_sentences = [full_script]
+
+            gap_sec = 0.14
+            gap_clip = os.path.join(temp_dir, 'vn_gap.mp3')
+            subprocess.run(
+                [ffmpeg_exe, '-y', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-t', str(gap_sec), '-c:a', 'libmp3lame', '-b:a', '192k', gap_clip],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
+
+            concat_files = []
+            sentence_boundaries = []
+            cursor_sec = 0.0
+            for idx, sent in enumerate(raw_sentences):
+                sent_mp3 = os.path.join(temp_dir, f'vn_sent_{idx:02d}.mp3')
+                ok = synthesize_vieneu(
+                    sent,
+                    sent_mp3,
+                    voice=voice_name,
+                    ref_audio=ref_audio_path if voice_mode == 'vieneu_clone' else None,
+                    rate_factor=rate_factor,
+                    ffmpeg_exe=ffmpeg_exe
+                )
+                if not ok:
+                    raise RuntimeError(f'VieNeu-TTS khong tao duoc am thanh cho cau {idx + 1}.')
+                s_dur, _, _, _ = probe_media_info(sent_mp3, ffmpeg_exe)
+                sentence_boundaries.append((cursor_sec, s_dur, sent))
+                concat_files.append(sent_mp3)
+                cursor_sec += s_dur
+                if idx < len(raw_sentences) - 1:
+                    concat_files.append(gap_clip)
+                    cursor_sec += gap_sec
+
+            list_txt = os.path.join(temp_dir, 'vn_concat.txt')
+            with open(list_txt, 'w', encoding='utf-8') as lf:
+                for cf in concat_files:
+                    lf.write(f"file '{os.path.basename(cf)}'\n")
+            subprocess.run(
+                [ffmpeg_exe, '-y', '-f', 'concat', '-safe', '0', '-i', 'vn_concat.txt', '-c:a', 'libmp3lame', '-b:a', '192k', '-ar', '44100', '-ac', '2', voice_wav],
+                cwd=temp_dir, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
         else:
             if not full_script:
                 raise ValueError('Vui long nhap loi thuyet minh hoac thu am giong that.')
@@ -259,15 +318,14 @@ def render_reup_shorts(config):
         ass_path = os.path.join(temp_dir, ass_name)
         rendered_sub_count = 0
         if show_subtitles and (sentence_boundaries or subtitle_cues):
-            # In AI voice mode with exact Edge-TTS boundaries, always prefer exact verbatim sentence-synced cues
-            # so on-screen subtitles match spoken words 100% word-for-word with zero drift!
+            use_exact_boundaries = sentence_boundaries if (voice_mode in ('ai_voice', 'vieneu', 'vieneu_clone') and sentence_boundaries) else None
             rendered_sub_count = build_ass_subtitles(
                 subtitle_cues,
                 voice_dur,
                 ass_path,
                 position=subtitle_position,
                 font_size=subtitle_font_size,
-                sentence_boundaries=sentence_boundaries if (voice_mode == 'ai_voice' and sentence_boundaries) else None
+                sentence_boundaries=use_exact_boundaries
             )
         else:
             show_subtitles = False

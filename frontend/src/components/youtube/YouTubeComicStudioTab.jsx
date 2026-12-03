@@ -333,7 +333,23 @@ const VOICE_CATALOG = [
     ]
   },
   {
-    group: '🇻🇳 Tiếng Việt: Thanh Niên & Trẻ Tuổi (18-35 tuổi)',
+    group: '✨ VieNeu-TTS 48kHz (Tiếng Việt Siêu Thực · Offline · Bắc/Trung/Nam)',
+    voices: [
+      { id: 'vieneu:Thiện Minh', name: '⭐ Thiện Minh (Nam Bắc - Kể chuyện cực cuốn)' },
+      { id: 'vieneu:Thiền Tâm Đức', name: '⭐ Thiền Tâm Đức (Nam Bắc - Trầm ấm triết lý)' },
+      { id: 'vieneu:Adam bựa', name: '⭐ Adam bựa (Nam Bắc - Tự nhiên giải trí)' },
+      { id: 'vieneu:Hải Đăng', name: '⭐ Hải Đăng (Nam Bắc - Tự nhiên trẻ trung)' },
+      { id: 'vieneu:Thái Sơn', name: '👨 Thái Sơn (Nam Miền Nam - Kể chuyện)' },
+      { id: 'vieneu:Quang Sơn', name: '👨 Quang Sơn (Nam Miền Trung - Tự nhiên)' },
+      { id: 'vieneu:Trúc Ly', name: '⭐ Trúc Ly (Nữ Bắc - Tự nhiên nhẹ nhàng)' },
+      { id: 'vieneu:Ngọc Huyền', name: '⭐ Ngọc Huyền (Nữ Bắc - Đọc tự nhiên)' },
+      { id: 'vieneu:Thùy Dung', name: '⭐ Thùy Dung (Nữ Miền Nam - Rõ ràng hiện đại)' },
+      { id: 'vieneu:Mỹ Duyên', name: '👩 Mỹ Duyên (Nữ Miền Nam - Đọc truyện ấm áp)' },
+      { id: 'vieneu:Ngọc Trân', name: '👩 Ngọc Trân (Nữ Miền Trung - Tự nhiên)' }
+    ]
+  },
+  {
+    group: '🇻🇳 Tiếng Việt (Edge-TTS): Thanh Niên & Trẻ Tuổi (18-35 tuổi)',
     voices: [
       { id: 'vi-VN-NamMinhNeural', name: '👨 Nam Minh (Nam Trẻ - Trầm ấm, truyền cảm, nhiệt huyết)' },
       { id: 'vi-VN-HoaiMyNeural', name: '👩 Hoài My (Nữ Trẻ - Dịu dàng, cảm xúc, thanh lịch)' }
@@ -871,7 +887,7 @@ export default function YouTubeComicStudioTab({ onNavigate }) {
   };
 
   // Play / Pause preview audio for Voice
-  const togglePlayVoice = (voiceId) => {
+  const togglePlayVoice = async (voiceId) => {
     if (playingVoiceId === voiceId) {
       if (voiceAudioRef.current) {
         voiceAudioRef.current.pause();
@@ -885,7 +901,20 @@ export default function YouTubeComicStudioTab({ onNavigate }) {
         audioRef.current.pause();
         setPlayingBgmId(null);
       }
-      const audio = new Audio(`http://localhost:5000/assets/voices/${voiceId}.mp3?t=${Date.now()}`);
+
+      let srcUrl = `http://localhost:5000/assets/voices/${voiceId}.mp3?t=${Date.now()}`;
+      if (String(voiceId).startsWith('vieneu:')) {
+        setPlayingVoiceId(voiceId);
+        try {
+          const res = await axios.post('/api/youtube/vieneu-preview', { voice: voiceId });
+          srcUrl = res.data?.audioUrl || srcUrl;
+        } catch {
+          setPlayingVoiceId(null);
+          return;
+        }
+      }
+
+      const audio = new Audio(srcUrl);
       audio.volume = 0.9;
       audio.onended = () => setPlayingVoiceId(null);
       audio.onerror = () => setPlayingVoiceId(null);

@@ -77,16 +77,31 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
   const [analyzing, setAnalyzing] = useState(false);
 
   // Voice Mode & Built-in Mic Recorder
-  const [voiceMode, setVoiceMode] = useState('ai_voice'); // 'ai_voice' | 'recorded_audio'
+  const [voiceMode, setVoiceMode] = useState('vieneu'); // 'vieneu' | 'vieneu_clone' | 'recorded_audio' | 'ai_voice'
+  const [vieneuVoices, setVieneuVoices] = useState([
+    { id: 'Thiện Minh', label: '⭐ Thiện Minh — Nam · Bắc · Kể chuyện' },
+    { id: 'Adam bựa', label: '⭐ Adam bựa — Nam · Bắc · Tự nhiên giải trí' },
+    { id: 'Hải Đăng', label: '⭐ Hải Đăng — Nam · Bắc · Tự nhiên' },
+    { id: 'Thiền Tâm Đức', label: '⭐ Thiền Tâm Đức — Nam · Bắc · Trầm ấm kể chuyện' },
+    { id: 'Trúc Ly', label: '⭐ Trúc Ly — Nữ · Bắc · Tự nhiên' },
+    { id: 'Thùy Dung', label: '⭐ Thùy Dung — Nữ · Nam · Tin tức' }
+  ]);
+  const [vieneuVoiceName, setVieneuVoiceName] = useState('Hải Đăng');
+  const [previewingVieneu, setPreviewingVieneu] = useState(false);
+  const [vieneuPreviewUrl, setVieneuPreviewUrl] = useState('');
+  const [refAudioBlob, setRefAudioBlob] = useState(null);
+  const [refAudioUrl, setRefAudioUrl] = useState('');
   const [voiceName, setVoiceName] = useState('vi-VN-NamMinhNeural');
   const [voiceRate, setVoiceRate] = useState('+5%');
   const [recordedBlob, setRecordedBlob] = useState(null);
   const [recordedAudioUrl, setRecordedAudioUrl] = useState('');
   const [isRecording, setIsRecording] = useState(false);
+  const [recordTarget, setRecordTarget] = useState('full'); // 'full' | 'clone_sample'
   const [recordSeconds, setRecordSeconds] = useState(0);
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
   const timerRef = useRef(null);
+  const previewAudioRef = useRef(null);
 
   // Visual & Audio Polish (Hung Tich Cuc signature controls)
   const [showSubtitles, setShowSubtitles] = useState(true);
@@ -141,10 +156,43 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
   }, [prefill]);
 
   useEffect(() => {
+    axios
+      .get('/api/youtube/vieneu-voices')
+      .then((res) => {
+        if (Array.isArray(res.data?.voices) && res.data.voices.length > 0) {
+          setVieneuVoices(res.data.voices);
+        }
+      })
+      .catch(() => {});
+
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, []);
+
+  const handlePreviewVieneu = async () => {
+    setPreviewingVieneu(true);
+    setRenderError('');
+    try {
+      const res = await axios.post('/api/youtube/vieneu-preview', {
+        voice: vieneuVoiceName
+      });
+      const url = res.data?.audioUrl;
+      if (url) {
+        setVieneuPreviewUrl(url);
+        if (previewAudioRef.current) {
+          previewAudioRef.current.pause();
+        }
+        const a = new Audio(url);
+        previewAudioRef.current = a;
+        a.play().catch(() => {});
+      }
+    } catch (err) {
+      setRenderError(err.response?.data?.error || 'Không thể nghe thử giọng VieNeu lúc này.');
+    } finally {
+      setPreviewingVieneu(false);
+    }
+  };
 
   const handleSelectVideoFile = (file) => {
     if (!file) return;
@@ -190,9 +238,10 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
     }
   };
 
-  // Built-in browser mic recorder
-  const startRecording = async () => {
+  // Built-in browser mic recorder (for full voiceover OR 5s clone sample)
+  const startRecording = async (target = 'full') => {
     setRenderError('');
+    setRecordTarget(target);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mr = new MediaRecorder(stream);
@@ -202,9 +251,16 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
       };
       mr.onstop = () => {
         const blob = new Blob(chunksRef.current, { type: mr.mimeType || 'audio/webm' });
-        if (recordedAudioUrl) URL.revokeObjectURL(recordedAudioUrl);
-        setRecordedBlob(blob);
-        setRecordedAudioUrl(URL.createObjectURL(blob));
+        const url = URL.createObjectURL(blob);
+        if (target === 'clone_sample') {
+          if (refAudioUrl) URL.revokeObjectURL(refAudioUrl);
+          setRefAudioBlob(blob);
+          setRefAudioUrl(url);
+        } else {
+          if (recordedAudioUrl) URL.revokeObjectURL(recordedAudioUrl);
+          setRecordedBlob(blob);
+          setRecordedAudioUrl(url);
+        }
         stream.getTracks().forEach((t) => t.stop());
       };
       mediaRecorderRef.current = mr;
@@ -238,6 +294,14 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
     setVoiceMode('recorded_audio');
   };
 
+  const handleSelectRefAudioFile = (file) => {
+    if (!file) return;
+    if (refAudioUrl) URL.revokeObjectURL(refAudioUrl);
+    setRefAudioBlob(file);
+    setRefAudioUrl(URL.createObjectURL(file));
+    setVoiceMode('vieneu_clone');
+  };
+
   const handleRenderVideo = async () => {
     setRenderError('');
     setUploadResult(null);
@@ -247,12 +311,16 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
       setRenderError('Vui lòng tải lên file video MP4 hoặc chọn 1 clip từ Radar Săn Clip Shorts.');
       return;
     }
-    if (voiceMode === 'ai_voice' && !fullScript.trim()) {
+    if ((voiceMode === 'ai_voice' || voiceMode === 'vieneu' || voiceMode === 'vieneu_clone') && !fullScript.trim()) {
       setRenderError('Vui lòng nhập lời thuyết minh trước khi dựng video.');
       return;
     }
     if (voiceMode === 'recorded_audio' && !recordedBlob) {
       setRenderError('Vui lòng bấm Ghi âm hoặc tải lên file giọng đọc MP3/WAV.');
+      return;
+    }
+    if (voiceMode === 'vieneu_clone' && !refAudioBlob) {
+      setRenderError('Vui lòng tải lên hoặc ghi âm 3–10 giây giọng mẫu để VieNeu clone.');
       return;
     }
 
@@ -265,6 +333,10 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
         const ext = recordedBlob.name ? recordedBlob.name : 'recorded_voice.webm';
         fd.append('audio', recordedBlob, ext);
       }
+      if (voiceMode === 'vieneu_clone' && refAudioBlob) {
+        const ext = refAudioBlob.name ? refAudioBlob.name : 'clone_sample.webm';
+        fd.append('refAudio', refAudioBlob, ext);
+      }
 
       const cues = subtitleText
         .split('\n')
@@ -272,7 +344,7 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
         .filter(Boolean);
 
       fd.append('voiceMode', voiceMode);
-      fd.append('voiceName', voiceName);
+      fd.append('voiceName', voiceMode === 'vieneu' ? `vieneu:${vieneuVoiceName}` : voiceName);
       fd.append('voiceRate', voiceRate);
       fd.append('fullScript', fullScript.trim());
       fd.append('subtitleCues', JSON.stringify(cues));
@@ -646,7 +718,7 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
             </div>
           </div>
 
-          {/* Step 3: Voice Source (Built-in Mic Recorder OR AI Voice) */}
+          {/* Step 3: Voice Source (VieNeu 25 voices / VieNeu Clone / Mic Recorder / Edge-TTS) */}
           <div className="app-card p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -654,36 +726,161 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
                 <span>3. Nguồn Giọng Thuyết Minh</span>
               </h2>
 
-              <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setVoiceMode('vieneu')}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                    voiceMode === 'vieneu'
+                      ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  ✨ VieNeu 48kHz ({vieneuVoices.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVoiceMode('vieneu_clone')}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                    voiceMode === 'vieneu_clone'
+                      ? 'bg-indigo-600 text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  🧬 Clone mẫu 5s
+                </button>
                 <button
                   type="button"
                   onClick={() => setVoiceMode('recorded_audio')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
                     voiceMode === 'recorded_audio'
                       ? 'bg-rose-600 text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
-                  🎙️ Giọng thật (Khuyên dùng)
+                  🎙️ Tự thu
                 </button>
                 <button
                   type="button"
                   onClick={() => setVoiceMode('ai_voice')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
                     voiceMode === 'ai_voice'
-                      ? 'bg-amber-500 text-slate-950 shadow-xs'
+                      ? 'bg-slate-800 dark:bg-slate-700 text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
-                  🤖 Giọng AI nhanh
+                  🤖 Edge-TTS
                 </button>
               </div>
             </div>
 
-            {voiceMode === 'recorded_audio' ? (
+            {voiceMode === 'vieneu' ? (
+              <div className="p-4 rounded-2xl bg-amber-500/5 border border-amber-500/20 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Chọn 1 trong {vieneuVoices.length} giọng VieNeu-TTS 48kHz (Miễn phí · Offline)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={vieneuVoiceName}
+                        onChange={(e) => setVieneuVoiceName(e.target.value)}
+                        className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-900 dark:text-white"
+                      >
+                        {vieneuVoices.map((v) => (
+                          <option key={v.id} value={v.id}>{v.label}</option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={handlePreviewVieneu}
+                        disabled={previewingVieneu}
+                        className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50 shrink-0"
+                        title="Nghe thử giọng VieNeu này"
+                      >
+                        <Volume2 className={`w-3.5 h-3.5 ${previewingVieneu ? 'animate-pulse' : ''}`} />
+                        <span>{previewingVieneu ? 'Đang tạo...' : 'Nghe thử'}</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Tốc độ đọc
+                    </label>
+                    <select
+                      value={voiceRate}
+                      onChange={(e) => setVoiceRate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-900 dark:text-white"
+                    >
+                      {VOICE_RATES.map((r) => (
+                        <option key={r.id} value={r.id}>{r.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                {vieneuPreviewUrl && (
+                  <audio src={vieneuPreviewUrl} controls className="w-full h-8" />
+                )}
+              </div>
+            ) : voiceMode === 'vieneu_clone' ? (
+              <div className="p-4 rounded-2xl bg-indigo-500/5 border border-indigo-500/20 space-y-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {isRecording && recordTarget === 'clone_sample' ? (
+                    <button
+                      type="button"
+                      onClick={stopRecording}
+                      className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold flex items-center gap-2 animate-pulse cursor-pointer"
+                    >
+                      <Square className="w-3.5 h-3.5 fill-current" />
+                      <span>Dừng lấy mẫu ({recordSeconds}s)</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => startRecording('clone_sample')}
+                      className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
+                    >
+                      <Mic className="w-3.5 h-3.5" />
+                      <span>Thu nhanh 5s giọng anh làm mẫu</span>
+                    </button>
+                  )}
+
+                  <label className="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-indigo-500 cursor-pointer transition">
+                    <input
+                      type="file"
+                      accept="audio/*,.mp3,.wav,.m4a,.webm"
+                      className="hidden"
+                      onChange={(e) => handleSelectRefAudioFile(e.target.files?.[0])}
+                    />
+                    Hoặc tải file giọng mẫu (3–10s)
+                  </label>
+
+                  {refAudioUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRefAudioBlob(null);
+                        setRefAudioUrl('');
+                      }}
+                      className="p-2 rounded-xl text-slate-400 hover:text-rose-500 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                {refAudioUrl ? (
+                  <audio src={refAudioUrl} controls className="w-full h-9" />
+                ) : (
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Đưa vào 1 đoạn ghi âm giọng sạch dài 3–10 giây (nên dùng giọng của chính anh hoặc giọng được cấp phép) → VieNeu-TTS tự nhân bản chất giọng đó để đọc toàn bộ kịch bản 48kHz!
+                  </p>
+                )}
+              </div>
+            ) : voiceMode === 'recorded_audio' ? (
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-3">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  {isRecording ? (
+                  {isRecording && recordTarget === 'full' ? (
                     <button
                       type="button"
                       onClick={stopRecording}
@@ -695,7 +892,7 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
                   ) : (
                     <button
                       type="button"
-                      onClick={startRecording}
+                      onClick={() => startRecording('full')}
                       className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer"
                     >
                       <Mic className="w-4 h-4" />

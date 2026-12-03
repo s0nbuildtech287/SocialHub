@@ -87,6 +87,18 @@ def get_audio_duration(file_path, ffmpeg_exe):
     return 3.0
 
 async def generate_tts_clip(text, voice, out_path, rate='-2%', is_vi=False, ffmpeg_exe='ffmpeg'):
+    # Support studio-grade local Vietnamese voices via VieNeu-TTS ('vieneu:<voice_name>')
+    if str(voice).startswith('vieneu:'):
+        try:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            from vieneu_helper import synthesize_vieneu
+            ok = synthesize_vieneu(text, out_path, voice=voice, rate_factor=1.0, ffmpeg_exe=ffmpeg_exe)
+            if ok:
+                return True
+        except Exception as e:
+            print(f"VieNeu TTS error for '{text[:25]}' ({voice}): {e}", file=sys.stderr)
+            return False
+
     if edge_tts is None:
         return False
 

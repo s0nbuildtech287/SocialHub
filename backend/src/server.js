@@ -15,7 +15,7 @@ import { generateContentIdeas, generateComicStoryScript, scanComicImage } from '
 import { NEWS_SOURCES, fetchNewsFeed, scrapeArticleFromUrl, rewriteNewsToSocialPost } from './services/newsService.js';
 import { scrapePagePosts } from './services/facebookSpyService.js';
 import { renderComicToShortsVideo } from './services/videoGeneratorService.js';
-import { renderReupShortsVideo } from './services/reupVideoService.js';
+import { renderReupShortsVideo, VIENEU_PRESET_VOICES, previewVieneuVoice } from './services/reupVideoService.js';
 import { getYoutubeAuthUrl, handleYoutubeCallback, uploadYoutubeShorts, getYoutubeChannelData } from './services/youtubeService.js';
 import {
   REDDIT_CATEGORIES,
@@ -810,21 +810,38 @@ app.post('/api/shorts-radar/analyze-video', upload.single('video'), async (req, 
   }
 });
 
-// 5.11 Xưởng Reup & Thuyết Minh Shorts (Kiểu Hùng Tích Cực: Phụ đề giữa màn hình + Ghi âm thật / AI Voice)
+// 5.11 Xưởng Reup & Thuyết Minh Shorts (Kiểu Hùng Tích Cực: Phụ đề giữa màn hình + Ghi âm thật / VieNeu / AI Voice)
+app.get('/api/youtube/vieneu-voices', (req, res) => {
+  res.json({ success: true, voices: VIENEU_PRESET_VOICES });
+});
+
+app.post('/api/youtube/vieneu-preview', async (req, res) => {
+  try {
+    const { voice, text } = req.body || {};
+    const result = await previewVieneuVoice({ voice, text });
+    res.json(result);
+  } catch (err) {
+    console.error('Lỗi nghe thử VieNeu:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post(
   '/api/youtube/render-reup-shorts',
   upload.fields([
     { name: 'video', maxCount: 1 },
-    { name: 'audio', maxCount: 1 }
+    { name: 'audio', maxCount: 1 },
+    { name: 'refAudio', maxCount: 1 }
   ]),
   async (req, res) => {
     const uploadedVideoPath = req.files?.video?.[0]?.path || null;
     const uploadedAudioPath = req.files?.audio?.[0]?.path || null;
+    const uploadedRefAudioPath = req.files?.refAudio?.[0]?.path || null;
     try {
       const {
         videoUrl,
-        voiceMode = 'ai_voice',
-        voiceName = 'vi-VN-NamMinhNeural',
+        voiceMode = 'vieneu',
+        voiceName = 'Hải Đăng',
         voiceRate = '+5%',
         fullScript = '',
         subtitleCues = '[]',
@@ -858,6 +875,7 @@ app.post(
         voiceName,
         voiceRate,
         recordedAudioPath: uploadedAudioPath,
+        refAudioPath: uploadedRefAudioPath,
         fullScript,
         subtitleCues: parsedCues,
         showSubtitles,
@@ -882,6 +900,9 @@ app.post(
       }
       if (uploadedAudioPath && fs.existsSync(uploadedAudioPath)) {
         try { fs.unlinkSync(uploadedAudioPath); } catch {}
+      }
+      if (uploadedRefAudioPath && fs.existsSync(uploadedRefAudioPath)) {
+        try { fs.unlinkSync(uploadedRefAudioPath); } catch {}
       }
     }
   }
