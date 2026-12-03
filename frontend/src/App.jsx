@@ -13,6 +13,7 @@ import FacebookAnalyticsTab from './components/facebook/FacebookAnalyticsTab';
 import AffiliateHubTab from './components/affiliate/AffiliateHubTab';
 import YouTubeComicStudioTab from './components/youtube/YouTubeComicStudioTab';
 import YouTubeChannelHubTab from './components/youtube/YouTubeChannelHubTab';
+import ShortsRadarTab from './components/youtube/ShortsRadarTab';
 import SocialNotepadTab from './components/notes/SocialNotepadTab';
 import PlaceholderPage from './components/common/PlaceholderPage';
 import LandingPage from './components/landing/LandingPage';
@@ -224,6 +225,11 @@ function SocialHubApp() {
       {/* 5.3 YouTube: Xưởng Truyện Tranh Shorts AI */}
       {currentRoute === 'youtube-comic-studio' && (
         <YouTubeComicStudioTab onNavigate={(routeId) => setCurrentRoute(routeId)} />
+      )}
+
+      {/* 5.3.1 YouTube: Radar Săn Clip Shorts Viral */}
+      {currentRoute === 'youtube-shorts-radar' && (
+        <ShortsRadarTab onNavigate={(routeId) => setCurrentRoute(routeId)} />
       )}
 
       {/* 5.3.2 YouTube: Sổ Tay Ghi Chú Cá Nhân Tự Do */}

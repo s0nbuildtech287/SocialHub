@@ -16,6 +16,17 @@ import { NEWS_SOURCES, fetchNewsFeed, scrapeArticleFromUrl, rewriteNewsToSocialP
 import { scrapePagePosts } from './services/facebookSpyService.js';
 import { renderComicToShortsVideo } from './services/videoGeneratorService.js';
 import { getYoutubeAuthUrl, handleYoutubeCallback, uploadYoutubeShorts, getYoutubeChannelData } from './services/youtubeService.js';
+import {
+  REDDIT_CATEGORIES,
+  getYoutubeWatchlist,
+  addToYoutubeWatchlist,
+  removeFromYoutubeWatchlist,
+  fetchRedditViralShorts,
+  fetchYoutubeOutlierRadar,
+  generateShortsCommentaryScript,
+  resolveCustomClipUrl,
+  analyzeUploadedVideoAndGenerateScript
+} from './services/shortsRadarService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -683,6 +694,118 @@ app.post('/api/youtube/upload-shorts', upload.single('videoFile'), async (req, r
   } catch (err) {
     console.error('Lỗi upload YouTube Shorts:', err.message);
     res.status(500).json({ error: err.message });
+  }
+});
+
+// 5.10 Radar Săn Clip Shorts Viral (Reddit Video + YouTube Outlier + AI Script 25s)
+app.get('/api/shorts-radar/categories', (req, res) => {
+  res.json({
+    categories: REDDIT_CATEGORIES,
+    watchlist: getYoutubeWatchlist()
+  });
+});
+
+app.get('/api/shorts-radar/reddit', async (req, res) => {
+  try {
+    const category = req.query.category || 'positive';
+    const refresh = req.query.refresh === 'true' || req.query.refresh === '1';
+    const data = await fetchRedditViralShorts({ category, refresh });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    console.error('Lỗi quét Reddit Shorts Radar:', err.message);
+    res.status(500).json({ error: err.message || 'Không thể tải danh sách video Reddit' });
+  }
+});
+
+app.get('/api/shorts-radar/youtube', async (req, res) => {
+  try {
+    const handle = req.query.handle || 'all';
+    const refresh = req.query.refresh === 'true' || req.query.refresh === '1';
+    const data = await fetchYoutubeOutlierRadar({ handle, refresh });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    console.error('Lỗi quét YouTube Outlier Radar:', err.message);
+    res.status(500).json({ error: err.message || 'Không thể quét kênh YouTube' });
+  }
+});
+
+app.get('/api/shorts-radar/watchlist', (req, res) => {
+  res.json({ watchlist: getYoutubeWatchlist() });
+});
+
+app.post('/api/shorts-radar/watchlist', (req, res) => {
+  try {
+    const { handle, label, region, niche } = req.body || {};
+    const watchlist = addToYoutubeWatchlist({ handle, label, region, niche });
+    res.json({ success: true, watchlist });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete('/api/shorts-radar/watchlist/:handle', (req, res) => {
+  try {
+    const watchlist = removeFromYoutubeWatchlist(req.params.handle);
+    res.json({ success: true, watchlist });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/shorts-radar/generate-script', async (req, res) => {
+  try {
+    const { title, source, subreddit, durationSec, postId, description, tone } = req.body || {};
+    if (!title) {
+      return res.status(400).json({ error: 'Thiếu tiêu đề clip nguồn' });
+    }
+    const result = await generateShortsCommentaryScript({
+      title,
+      source,
+      subreddit,
+      durationSec,
+      postId,
+      description,
+      tone
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('Lỗi sinh kịch bản Shorts AI:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/shorts-radar/resolve-url', async (req, res) => {
+  try {
+    const { url } = req.body || {};
+    const info = await resolveCustomClipUrl(url);
+    res.json({ success: true, ...info });
+  } catch (err) {
+    console.error('Lỗi đọc thông tin link video:', err.message);
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/shorts-radar/analyze-video', upload.single('video'), async (req, res) => {
+  const uploadedPath = req.file?.path;
+  try {
+    if (!uploadedPath) {
+      return res.status(400).json({ error: 'Vui lòng chọn file video MP4/MOV để AI phân tích.' });
+    }
+    const { title = '', userNote = '', tone = 'positive_story' } = req.body || {};
+    const result = await analyzeUploadedVideoAndGenerateScript({
+      filePath: uploadedPath,
+      title,
+      userNote,
+      tone
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('Lỗi AI xem video MP4:', err.message);
+    res.status(500).json({ error: err.message });
+  } finally {
+    if (uploadedPath && fs.existsSync(uploadedPath)) {
+      try { fs.unlinkSync(uploadedPath); } catch {}
+    }
   }
 });
 

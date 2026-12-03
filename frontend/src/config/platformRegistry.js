@@ -135,6 +135,15 @@ export const PLATFORM_REGISTRY = {
           description: 'Xưởng sáng tạo video ngụ ngôn triết lý dạng cuộn dọc 9:16 kèm giọng đọc AI đa vai.'
         },
         { 
+          id: 'youtube-shorts-radar', 
+          label: 'Radar Săn Clip Shorts', 
+          icon: 'Radar', 
+          badge: 'Mới', 
+          status: 'active',
+          platform: 'youtube',
+          description: 'Tự động quét clip viral sạch watermark từ Reddit và video đột biến (Outlier) trên các kênh YouTube mẫu kèm AI biên kịch 25s.'
+        },
+        { 
           id: 'youtube-comment-studio', 
           label: 'Xưởng Reup & Đọc Comment', 
           icon: 'MessageSquare', 
