@@ -31,6 +31,7 @@ import {
 const REDDIT_TABS = [
   { id: 'positive', label: 'Tích cực & Chữa lành', emoji: '🌟', sub: 'MadeMeSmile · HumansBeingBros' },
   { id: 'curious', label: 'Kiến thức & Góc nhìn lạ', emoji: '🤯', sub: 'Damnthatsinteresting · NextFuckingLevel' },
+  { id: 'science', label: 'Khoa học & Công nghệ', emoji: '🔬', sub: 'EducationalGifs · EngineeringPorn · BlackMagicFuckery · SpecializedTools' },
   { id: 'unexpected', label: 'Bất ngờ & Cái kết', emoji: '⚡', sub: 'Unexpected' },
   { id: 'pets', label: 'Thú cưng triệu view', emoji: '🐶', sub: 'aww · AnimalsBeingDerps' }
 ];

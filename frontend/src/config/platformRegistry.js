@@ -1,41 +1,41 @@
 export const PLATFORM_REGISTRY = {
   // Nhóm điều hướng chung
   common: [
-    { 
-      id: 'dashboard', 
-      label: 'Tổng quan', 
-      icon: 'LayoutDashboard', 
-      badge: null, 
-      status: 'active' 
+    {
+      id: 'dashboard',
+      label: 'Tổng quan',
+      icon: 'LayoutDashboard',
+      badge: null,
+      status: 'active'
     },
-    { 
-      id: 'ideas', 
-      label: 'Ý tưởng AI', 
-      icon: 'Sparkles', 
-      badge: null, 
-      status: 'active' 
+    {
+      id: 'ideas',
+      label: 'Ý tưởng AI',
+      icon: 'Sparkles',
+      badge: null,
+      status: 'active'
     },
-    { 
-      id: 'media-library', 
-      label: 'Thư viện Media', 
-      icon: 'Images', 
-      badge: null, 
+    {
+      id: 'media-library',
+      label: 'Thư viện Media',
+      icon: 'Images',
+      badge: null,
       status: 'active',
       platform: 'common'
     },
-    { 
-      id: 'news-radar', 
-      label: 'Tin tức', 
-      icon: 'Newspaper', 
-      badge: 'Hot', 
+    {
+      id: 'news-radar',
+      label: 'Tin tức',
+      icon: 'Newspaper',
+      badge: 'Hot',
       status: 'active',
       platform: 'common'
     },
-    { 
-      id: 'affiliate', 
-      label: 'Kho Affiliate', 
-      icon: 'ShoppingBag', 
-      badge: 'Shopee & TikTok', 
+    {
+      id: 'affiliate',
+      label: 'Kho Affiliate',
+      icon: 'ShoppingBag',
+      badge: 'Shopee & TikTok',
       status: 'active',
       platform: 'common'
     }
@@ -52,36 +52,36 @@ export const PLATFORM_REGISTRY = {
       status: 'active',
       defaultOpen: true,
       modules: [
-        { 
-          id: 'facebook-info', 
-          label: 'Thông tin Trang', 
-          icon: 'Info', 
-          status: 'active' 
+        {
+          id: 'facebook-info',
+          label: 'Thông tin Trang',
+          icon: 'Info',
+          status: 'active'
         },
-        { 
-          id: 'facebook-composer', 
-          label: 'Soạn bài & Đăng', 
-          icon: 'PenSquare', 
-          status: 'active' 
+        {
+          id: 'facebook-composer',
+          label: 'Soạn bài & Đăng',
+          icon: 'PenSquare',
+          status: 'active'
         },
-        { 
-          id: 'facebook-scheduler', 
-          label: 'Hẹn giờ đăng', 
-          icon: 'CalendarClock', 
-          status: 'active' 
+        {
+          id: 'facebook-scheduler',
+          label: 'Hẹn giờ đăng',
+          icon: 'CalendarClock',
+          status: 'active'
         },
-        { 
-          id: 'facebook-analytics', 
-          label: 'Thống kê & Biểu đồ', 
-          icon: 'BarChart3', 
+        {
+          id: 'facebook-analytics',
+          label: 'Thống kê & Biểu đồ',
+          icon: 'BarChart3',
           badge: 'Mới',
-          status: 'active' 
+          status: 'active'
         },
-        { 
-          id: 'facebook-autolive', 
-          label: 'Auto Live Stream', 
-          icon: 'Radio', 
-          badge: 'Sắp có', 
+        {
+          id: 'facebook-autolive',
+          label: 'Auto Live Stream',
+          icon: 'Radio',
+          badge: 'Sắp có',
           status: 'soon',
           platform: 'facebook',
           description: 'Tự động phát lại video clip có sẵn thành luồng trực tiếp (Live Stream) trên Fanpage để kéo tương tác 24/7.',
@@ -91,10 +91,10 @@ export const PLATFORM_REGISTRY = {
             'Lên lịch phát luồng theo khung giờ vàng'
           ]
         },
-        { 
-          id: 'facebook-notes', 
-          label: 'Sổ Tay Ghi Chú', 
-          icon: 'StickyNote', 
+        {
+          id: 'facebook-notes',
+          label: 'Sổ Tay Ghi Chú',
+          icon: 'StickyNote',
           badge: 'Mới',
           status: 'active',
           platform: 'facebook',
@@ -111,11 +111,11 @@ export const PLATFORM_REGISTRY = {
       status: 'active',
       defaultOpen: true,
       modules: [
-        { 
-          id: 'youtube-channel', 
-          label: 'Kênh & Thống Kê', 
-          icon: 'BarChart3', 
-          badge: 'Mới', 
+        {
+          id: 'youtube-channel',
+          label: 'Kênh & Thống Kê',
+          icon: 'BarChart3',
+          badge: 'Mới',
           status: 'active',
           platform: 'youtube',
           description: 'Quản lý kênh YouTube, theo dõi số người đăng ký, tổng lượt xem và toàn bộ video xuất bản.',
@@ -125,38 +125,29 @@ export const PLATFORM_REGISTRY = {
             'Quản lý kết nối Google Cloud OAuth 2.0 và hạn ngạch API'
           ]
         },
-        { 
-          id: 'youtube-comic-studio', 
-          label: 'Xưởng Truyện Tranh Shorts AI', 
-          icon: 'BookOpen', 
-          badge: 'Hot', 
+        {
+          id: 'youtube-comic-studio',
+          label: 'Xưởng Truyện Tranh Shorts AI',
+          icon: 'BookOpen',
+          badge: 'Hot',
           status: 'active',
           platform: 'youtube',
           description: 'Xưởng sáng tạo video ngụ ngôn triết lý dạng cuộn dọc 9:16 kèm giọng đọc AI đa vai.'
         },
-        { 
-          id: 'youtube-shorts-radar', 
-          label: 'Radar Săn Clip Shorts', 
-          icon: 'Radar', 
-          badge: 'Mới', 
+        {
+          id: 'youtube-comment-studio',
+          label: 'Xưởng Reup Video Thuyết Minh',
+          icon: 'Clapperboard',
+          badge: 'Mới',
           status: 'active',
           platform: 'youtube',
-          description: 'Tự động quét clip viral sạch watermark từ Reddit và video đột biến (Outlier) trên các kênh YouTube mẫu kèm AI biên kịch 25s.'
+          description: 'Dựng video Shorts 1080x1920 phong cách Hùng Tích Cực tích hợp sẵn Radar Săn Clip Shorts, giọng VieNeu 48kHz / ghi âm thật và phụ đề giữa màn hình.'
         },
-        { 
-          id: 'youtube-comment-studio', 
-          label: 'Xưởng Reup & Thuyết Minh', 
-          icon: 'Clapperboard', 
-          badge: 'Mới', 
-          status: 'active',
-          platform: 'youtube',
-          description: 'Dựng video Shorts 1080x1920 phong cách Hùng Tích Cực: ghép giọng thật / AI Voice, đốt phụ đề giữa màn hình, làm mờ chữ gốc và đẩy thẳng YouTube.'
-        },
-        { 
-          id: 'youtube-notes', 
-          label: 'Sổ Tay Ghi Chú', 
-          icon: 'StickyNote', 
-          badge: 'Mới', 
+        {
+          id: 'youtube-notes',
+          label: 'Sổ Tay Ghi Chú',
+          icon: 'StickyNote',
+          badge: 'Mới',
           status: 'active',
           platform: 'youtube',
           description: 'Sổ tay cá nhân ghi chép tự do, lưu nhật ký đăng Shorts/Video, link bài và kế hoạch phát triển kênh.'
@@ -172,11 +163,11 @@ export const PLATFORM_REGISTRY = {
       status: 'soon',
       defaultOpen: false,
       modules: [
-        { 
-          id: 'tiktok-auto', 
-          label: 'Auto Đăng TikTok', 
-          icon: 'Share2', 
-          badge: 'Sắp có', 
+        {
+          id: 'tiktok-auto',
+          label: 'Auto Đăng TikTok',
+          icon: 'Share2',
+          badge: 'Sắp có',
           status: 'soon',
           platform: 'tiktok',
           description: 'Tự động phân phối clip ngắn lên các tài khoản TikTok cá nhân và TikTok Shop.',
@@ -192,18 +183,18 @@ export const PLATFORM_REGISTRY = {
 
   // Cấu hình chân trang Sidebar
   system: [
-    { 
-      id: 'settings', 
-      label: 'Kênh & Token', 
-      icon: 'Layers', 
-      badge: null, 
-      status: 'active' 
+    {
+      id: 'settings',
+      label: 'Kênh & Token',
+      icon: 'Layers',
+      badge: null,
+      status: 'active'
     },
-    { 
-      id: 'app-settings', 
-      label: 'Cài đặt hệ thống', 
-      icon: 'Settings', 
-      badge: 'Sắp có', 
+    {
+      id: 'app-settings',
+      label: 'Cài đặt hệ thống',
+      icon: 'Settings',
+      badge: 'Sắp có',
       status: 'soon',
       platform: 'system',
       description: 'Tuỳ chỉnh nâng cao: Webhook thông báo Telegram, Proxy xoay IP và sao lưu định kỳ.',

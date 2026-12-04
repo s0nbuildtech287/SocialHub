@@ -20,6 +20,7 @@ import {
   RefreshCw,
   ExternalLink
 } from 'lucide-react';
+import ShortsRadarTab from './ShortsRadarTab';
 
 const AI_VOICES = [
   { id: 'vi-VN-NamMinhNeural', label: '🇻🇳 Nam Minh (Nam Trẻ · Sắc nét)' },
@@ -63,6 +64,10 @@ function autoSplitCues(text, maxWords = 6) {
 }
 
 export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
+  // Active sub-tab inside Xưởng Reup Video Thuyết Minh: 'studio' | 'radar'
+  const [activeView, setActiveView] = useState('studio');
+  const [internalPrefill, setInternalPrefill] = useState(null);
+
   // Video source state
   const [videoFile, setVideoFile] = useState(null);
   const [remoteVideoUrl, setRemoteVideoUrl] = useState('');
@@ -126,34 +131,35 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
   const [uploadResult, setUploadResult] = useState(null);
   const [uploadError, setUploadError] = useState('');
 
-  // Consume prefill coming from ShortsRadarTab
+  // Consume prefill coming from Radar (external or internal sub-tab)
+  const effectivePrefill = internalPrefill || prefill;
   useEffect(() => {
-    if (!prefill) return;
-    if (prefill.videoUrl) {
-      setRemoteVideoUrl(prefill.videoUrl);
-      setVideoPreviewUrl(prefill.videoUrl);
+    if (!effectivePrefill) return;
+    if (effectivePrefill.videoUrl) {
+      setRemoteVideoUrl(effectivePrefill.videoUrl);
+      setVideoPreviewUrl(effectivePrefill.videoUrl);
       setVideoFile(null);
     }
-    if (prefill.videoFile) {
-      const localUrl = URL.createObjectURL(prefill.videoFile);
-      setVideoFile(prefill.videoFile);
+    if (effectivePrefill.videoFile) {
+      const localUrl = URL.createObjectURL(effectivePrefill.videoFile);
+      setVideoFile(effectivePrefill.videoFile);
       setVideoPreviewUrl(localUrl);
       setRemoteVideoUrl('');
     }
-    if (prefill.sourceLabel) setSourceLabel(prefill.sourceLabel);
-    if (prefill.title) setVideoTitle(prefill.title);
-    if (prefill.fullScript) setFullScript(prefill.fullScript);
-    if (Array.isArray(prefill.subtitleCues) && prefill.subtitleCues.length > 0) {
-      setSubtitleText(prefill.subtitleCues.join('\n'));
-    } else if (prefill.fullScript) {
-      setSubtitleText(autoSplitCues(prefill.fullScript).join('\n'));
+    if (effectivePrefill.sourceLabel) setSourceLabel(effectivePrefill.sourceLabel);
+    if (effectivePrefill.title) setVideoTitle(effectivePrefill.title);
+    if (effectivePrefill.fullScript) setFullScript(effectivePrefill.fullScript);
+    if (Array.isArray(effectivePrefill.subtitleCues) && effectivePrefill.subtitleCues.length > 0) {
+      setSubtitleText(effectivePrefill.subtitleCues.join('\n'));
+    } else if (effectivePrefill.fullScript) {
+      setSubtitleText(autoSplitCues(effectivePrefill.fullScript).join('\n'));
     }
-    if (prefill.commentQuestion) {
-      setUploadDescription(prefill.commentQuestion);
+    if (effectivePrefill.commentQuestion) {
+      setUploadDescription(effectivePrefill.commentQuestion);
     }
     setRenderResult(null);
     setUploadResult(null);
-  }, [prefill]);
+  }, [effectivePrefill]);
 
   useEffect(() => {
     axios
@@ -408,29 +414,57 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                Xưởng Reup & Thuyết Minh Shorts
+                Xưởng Reup Video Thuyết Minh
               </h1>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">
                 Style Hùng Tích Cực
               </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Nhận clip từ Radar hoặc tải MP4 Douyin/TikTok → Thu âm giọng thật hoặc AI Voice → Tự đốt phụ đề giữa màn hình 1080×1920 & đẩy YouTube.
+              Săn clip viral trong Radar hoặc tải MP4 Douyin/TikTok → Giọng VieNeu 48kHz / ghi âm thật → Tự đốt phụ đề giữa màn hình 1080×1920 & đẩy YouTube.
             </p>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onNavigate && onNavigate('youtube-shorts-radar')}
-          className="px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-bold flex items-center gap-2 self-start lg:self-auto transition cursor-pointer"
-        >
-          <Radar className="w-4 h-4" />
-          <span>Mở Radar Săn Clip</span>
-        </button>
+        {/* Sub-tab Switcher: Dựng Video vs Radar Săn Clip Shorts */}
+        <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 self-start lg:self-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => setActiveView('studio')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+              activeView === 'studio'
+                ? 'bg-gradient-to-r from-rose-600 to-orange-500 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Clapperboard className="w-3.5 h-3.5" />
+            <span>Dựng Video</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveView('radar')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+              activeView === 'radar'
+                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Radar className="w-3.5 h-3.5" />
+            <span>Radar Săn Clip Shorts</span>
+          </button>
+        </div>
       </div>
 
-      {/* Main 2-Column Workspace */}
+      {activeView === 'radar' ? (
+        <ShortsRadarTab
+          onNavigate={onNavigate}
+          onSendToReupStudio={(data) => {
+            setInternalPrefill(data);
+            setActiveView('studio');
+          }}
+        />
+      ) : (
+      /* Main 2-Column Workspace */
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* LEFT COLUMN (5 cols): Video Source + Live 9:16 Preview + Output */}
         <div className="lg:col-span-5 space-y-5">
@@ -1168,6 +1202,7 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }

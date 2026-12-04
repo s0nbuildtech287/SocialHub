@@ -43,6 +43,13 @@ export const REDDIT_CATEGORIES = [
     desc: 'Tình huống twist khó đỡ, cực dễ kéo bình luận'
   },
   {
+    id: 'science',
+    label: 'Khoa học & Công nghệ',
+    emoji: '🔬',
+    subreddits: ['EducationalGifs', 'EngineeringPorn', 'blackmagicfuckery', 'SpecializedTools'],
+    desc: 'Thí nghiệm vật lý, cơ chế máy móc, phát minh thông minh cực dễ triệu view'
+  },
+  {
     id: 'pets',
     label: 'Thú cưng triệu view',
     emoji: '🐶',
