@@ -99,6 +99,8 @@ export async function uploadYoutubeShorts({ filePath, title, description, tags =
 
   const defaultTags = ['Shorts', 'YouTubeShorts', 'Fable', 'Story', 'Philosophy', 'Animation', 'Comics'];
   const finalTags = Array.from(new Set([...tags, ...defaultTags]));
+  const isViContent = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(`${finalTitle} ${description || ''}`);
+  const snippetLang = isViContent ? 'vi' : 'en';
 
   const res = await youtube.videos.insert({
     part: ['snippet', 'status'],
@@ -107,7 +109,9 @@ export async function uploadYoutubeShorts({ filePath, title, description, tags =
         title: finalTitle,
         description: `${description || ''}\n\n#Shorts #Philosophy #LifeLessons #Storybook`,
         tags: finalTags,
-        categoryId: '22' // People & Blogs
+        categoryId: '22', // People & Blogs
+        defaultLanguage: snippetLang,
+        defaultAudioLanguage: snippetLang === 'en' ? 'en-US' : 'vi'
       },
       status: {
         privacyStatus: privacyStatus || 'public',

@@ -507,7 +507,7 @@ app.post('/api/youtube/render-shorts', upload.fields([{ name: 'image', maxCount:
   try {
     const duration = parseInt(req.body.duration, 10) || 35;
     const mode = req.body.mode || 'panels';
-    const includeIntro = req.body.includeIntro !== 'false' && req.body.includeIntro !== false;
+    const includeIntro = req.body.includeIntro === 'true' || req.body.includeIntro === true;
     const introDuration = parseFloat(req.body.introDuration) || 1.8;
     const audioMode = req.body.audioMode || 'silent'; // 'silent' | 'ai_voice' | 'custom_audio'
     const bgmPreset = req.body.bgmPreset || 'none';

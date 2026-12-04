@@ -663,7 +663,7 @@ export default function YouTubeComicStudioTab({ onNavigate }) {
   const [videoAudioFile, setVideoAudioFile] = useState(null);
   const [videoDuration, setVideoDuration] = useState(35);
   const [renderMode, setRenderMode] = useState('panels'); // 'panels' | 'scroll'
-  const [includeIntro, setIncludeIntro] = useState(true);
+  const [includeIntro, setIncludeIntro] = useState(false);
   const [introDuration, setIntroDuration] = useState(1.8);
   
   // Audio & Voice States

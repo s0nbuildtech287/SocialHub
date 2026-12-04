@@ -139,9 +139,9 @@ def render_sync_video(config):
     })
     panel_dialogues = config.get('panelDialogues', [])
 
-    include_intro = config.get('includeIntro', True)
+    include_intro = config.get('includeIntro', False)
     if isinstance(include_intro, str):
-        include_intro = include_intro.lower() not in ('false', '0', 'no')
+        include_intro = include_intro.lower() in ('true', '1', 'yes')
     intro_duration = float(config.get('introDuration', 1.8))
     intro_sec = float(intro_duration) if (include_intro and intro_duration > 0) else 0.0
 
@@ -328,10 +328,10 @@ def render_sync_video(config):
                     speaker = 'narrator'
                     voice = voice_cast.get('narrator', voice_cast.get('charA', 'vi-VN-NamMinhNeural' if is_vi else 'en-US-ChristopherNeural'))
 
-                # If Character A and B share the same voice (e.g. 2 males), slightly shift speed/rate so they sound like 2 distinct people
-                rate = '-2%'
+                # Crisp pacing for Shorts (supports optional config voiceRate, defaults +5%)
+                rate = str(config.get('voiceRate', '+5%'))
                 if speaker == 'charB' and voice_cast.get('charA') == voice_cast.get('charB'):
-                    rate = '+6%'
+                    rate = '+10%'
 
                 voice_to_use = voice
                 is_vi_old_male = (voice == 'vi-VN-NamMinhOld')
@@ -485,8 +485,8 @@ def render_sync_video(config):
 
             broken_pipe = False
             try:
-                # Ghi các frame ảnh bìa toàn cảnh vào phần mở đầu video (1.8s) để YouTube Shorts bắt làm ảnh đại diện trên Shorts Feed & Tab Shorts
-                intro_frames_count = int(intro_sec * fps) if intro_sec > 0 else 2
+                # Nếu bật intro mới chèn ảnh bìa; mặc định tắt (0 frame) để vào thẳng Panel 1 cất tiếng ngay từ 0.0s
+                intro_frames_count = int(intro_sec * fps) if intro_sec > 0 else 0
                 for f in range(intro_frames_count):
                     proc.stdin.write(cover_canvas.tobytes())
 
