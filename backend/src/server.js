@@ -59,9 +59,10 @@ app.use('/assets', express.static(assetsDir));
 // Danh sách nhạc nền BGM êm dịu có sẵn cho Shorts
 app.get('/api/youtube/bgm-presets', (req, res) => {
   const bgmList = [
+    { id: 'upbeat_shorts', name: 'Upbeat Shorts Beat (126 BPM · Nhịp nhanh cuốn)', audioUrl: '/assets/bgm/upbeat_shorts.mp3', tag: 'Hot Trend' },
+    { id: 'warm_acoustic', name: 'Warm Cozy Acoustic (Ấm cúng & Thư giãn)', audioUrl: '/assets/bgm/warm_acoustic.mp3', tag: 'Mộc Mạc' },
     { id: 'nostalgic_piano', name: 'Nostalgic Piano (Hoài niệm & Sâu lắng)', audioUrl: '/assets/bgm/nostalgic_piano.mp3', tag: 'Cảm Xúc' },
     { id: 'emotional_crescendo', name: 'Emotional Crescendo (Bừng sáng & Cao trào)', audioUrl: '/assets/bgm/emotional_crescendo.mp3', tag: 'Truyền Lửa' },
-    { id: 'warm_acoustic', name: 'Warm Cozy Acoustic (Ấm cúng & Thư giãn)', audioUrl: '/assets/bgm/warm_acoustic.mp3', tag: 'Mộc Mạc' },
     { id: 'deep_reflection', name: 'Deep Night Reflection (Trầm lắng về đêm)', audioUrl: '/assets/bgm/deep_reflection.mp3', tag: 'Triết Lý' }
   ];
   res.json({ success: true, bgmList });
@@ -755,7 +756,7 @@ app.delete('/api/shorts-radar/watchlist/:handle', (req, res) => {
 
 app.post('/api/shorts-radar/generate-script', async (req, res) => {
   try {
-    const { title, source, subreddit, durationSec, postId, description, tone } = req.body || {};
+    const { title, source, subreddit, durationSec, postId, description, tone, videoUrl } = req.body || {};
     if (!title) {
       return res.status(400).json({ error: 'Thiếu tiêu đề clip nguồn' });
     }
@@ -766,7 +767,8 @@ app.post('/api/shorts-radar/generate-script', async (req, res) => {
       durationSec,
       postId,
       description,
-      tone
+      tone,
+      videoUrl
     });
     res.json(result);
   } catch (err) {
@@ -831,30 +833,38 @@ app.post(
   upload.fields([
     { name: 'video', maxCount: 1 },
     { name: 'audio', maxCount: 1 },
-    { name: 'refAudio', maxCount: 1 }
+    { name: 'refAudio', maxCount: 1 },
+    { name: 'bgmFile', maxCount: 1 }
   ]),
   async (req, res) => {
     const uploadedVideoPath = req.files?.video?.[0]?.path || null;
     const uploadedAudioPath = req.files?.audio?.[0]?.path || null;
     const uploadedRefAudioPath = req.files?.refAudio?.[0]?.path || null;
+    const uploadedBgmPath = req.files?.bgmFile?.[0]?.path || null;
     try {
       const {
         videoUrl,
         voiceMode = 'vieneu',
         voiceName = 'Hải Đăng',
-        voiceRate = '+5%',
+        voiceRate = '+10%',
         fullScript = '',
         subtitleCues = '[]',
         showSubtitles = 'true',
         subtitlePosition = 'center',
-        subtitleFontSize = '60',
+        subtitleFontSize = '62',
+        captionStyle = 'white_bold',
         blurTopPct = '0',
         blurBottomPct = '0',
+        spotBlurs = '[]',
+        maskBarStyle = 'blur',
+        colorMask = 'amber_channel',
+        brandWatermark = '@NgoQuanhTheGioi',
+        videoSpeed = '1.03',
         flipHorizontal = 'false',
-        zoomPercent = '100',
+        zoomPercent = '104',
         originalAudioVolume = '0',
-        bgmPreset = 'warm_acoustic',
-        bgmVolume = '0.15'
+        bgmPreset = 'upbeat_shorts',
+        bgmVolume = '0.22'
       } = req.body || {};
 
       let parsedCues = [];
@@ -866,6 +876,15 @@ app.post(
         } catch {
           parsedCues = subtitleCues.split('\n').map((s) => s.trim()).filter(Boolean);
         }
+      }
+
+      let parsedSpotBlurs = [];
+      if (Array.isArray(spotBlurs)) {
+        parsedSpotBlurs = spotBlurs;
+      } else if (typeof spotBlurs === 'string') {
+        try {
+          parsedSpotBlurs = JSON.parse(spotBlurs);
+        } catch {}
       }
 
       const result = await renderReupShortsVideo({
@@ -881,12 +900,19 @@ app.post(
         showSubtitles,
         subtitlePosition,
         subtitleFontSize,
+        captionStyle,
         blurTopPct,
         blurBottomPct,
+        spotBlurs: parsedSpotBlurs,
+        maskBarStyle,
+        colorMask,
+        brandWatermark,
+        videoSpeed,
         flipHorizontal,
         zoomPercent,
         originalAudioVolume,
         bgmPreset,
+        customBgmPath: uploadedBgmPath,
         bgmVolume
       });
 
@@ -903,6 +929,9 @@ app.post(
       }
       if (uploadedRefAudioPath && fs.existsSync(uploadedRefAudioPath)) {
         try { fs.unlinkSync(uploadedRefAudioPath); } catch {}
+      }
+      if (uploadedBgmPath && fs.existsSync(uploadedBgmPath)) {
+        try { fs.unlinkSync(uploadedBgmPath); } catch {}
       }
     }
   }

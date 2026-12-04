@@ -98,21 +98,28 @@ export function renderReupShortsVideo(options = {}) {
       videoUrl = null,
       voiceMode = 'ai_voice',
       voiceName = 'vi-VN-NamMinhNeural',
-      voiceRate = '+5%',
+      voiceRate = '+10%',
       recordedAudioPath = null,
       refAudioPath = null,
       fullScript = '',
       subtitleCues = [],
       showSubtitles = true,
       subtitlePosition = 'center',
-      subtitleFontSize = 60,
+      subtitleFontSize = 62,
+      captionStyle = 'white_bold',
       blurTopPct = 0,
       blurBottomPct = 0,
+      spotBlurs = [],
+      maskBarStyle = 'blur',
+      colorMask = 'amber_channel',
+      brandWatermark = '@NgoQuanhTheGioi',
+      videoSpeed = 1.03,
       flipHorizontal = false,
-      zoomPercent = 100,
+      zoomPercent = 104,
       originalAudioVolume = 0,
-      bgmPreset = 'warm_acoustic',
-      bgmVolume = 0.15
+      bgmPreset = 'upbeat_shorts',
+      customBgmPath = null,
+      bgmVolume = 0.22
     } = options;
 
     if (!videoPath && !videoUrl) {
@@ -136,14 +143,21 @@ export function renderReupShortsVideo(options = {}) {
       subtitleCues,
       showSubtitles: showSubtitles !== false && showSubtitles !== 'false',
       subtitlePosition,
-      subtitleFontSize: parseInt(subtitleFontSize, 10) || 60,
-      blurTopPct: parseInt(blurTopPct, 10) || 0,
-      blurBottomPct: parseInt(blurBottomPct, 10) || 0,
+      subtitleFontSize: parseInt(subtitleFontSize, 10) || 62,
+      captionStyle: captionStyle || 'white_bold',
+      blurTopPct: Number.isFinite(parseInt(blurTopPct, 10)) ? parseInt(blurTopPct, 10) : 0,
+      blurBottomPct: Number.isFinite(parseInt(blurBottomPct, 10)) ? parseInt(blurBottomPct, 10) : 0,
+      spotBlurs: Array.isArray(spotBlurs) ? spotBlurs : [],
+      maskBarStyle: maskBarStyle || 'blur',
+      colorMask: colorMask || 'amber_channel',
+      brandWatermark: typeof brandWatermark === 'string' ? brandWatermark : '@NgoQuanhTheGioi',
+      videoSpeed: parseFloat(videoSpeed) || 1.03,
       flipHorizontal: flipHorizontal === true || flipHorizontal === 'true',
-      zoomPercent: parseInt(zoomPercent, 10) || 100,
+      zoomPercent: parseInt(zoomPercent, 10) || 104,
       originalAudioVolume: parseFloat(originalAudioVolume) || 0,
-      bgmPreset: bgmPreset || 'none',
-      bgmVolume: parseFloat(bgmVolume) || 0.15
+      bgmPreset: bgmPreset || 'upbeat_shorts',
+      customBgmPath: customBgmPath && fs.existsSync(customBgmPath) ? customBgmPath : null,
+      bgmVolume: parseFloat(bgmVolume) || 0.22
     };
 
     const configPath = path.join(uploadsDir, `reup_cfg_${Date.now()}_${Math.random().toString(36).substring(7)}.json`);

@@ -114,16 +114,47 @@ def fmt_ass_time(seconds):
     return f'{h}:{m:02d}:{s:05.2f}'
 
 
-def build_ass_subtitles(cues, total_voice_dur, out_ass_path, position='center', font_size=60, sentence_boundaries=None):
-    """Generate crisp white bold text with thick black outline (Hung Tich Cuc signature style).
-    If sentence_boundaries from Edge-TTS are provided, slice each sentence verbatim into 4-6 word
-    chunks anchored tightly to its exact millisecond start/end timestamp (zero drift!).
+def build_ass_subtitles(
+    cues,
+    total_voice_dur,
+    out_ass_path,
+    position='center',
+    font_size=62,
+    sentence_boundaries=None,
+    caption_style='white_bold',
+    brand_watermark=''
+):
+    """Generate clean Hung Tich Cuc / Storytelling Shorts captions + subtle watermark in ASS format.
+    Supports:
+      - 'white_bold': Crisp white bold text with clean medium black border (Hung Tich Cuc signature)
+      - 'yellow_bold': Vivid gold bold text with thick black outline
+      - 'boxed_dark': Crisp white bold text on semi-opaque dark box
     """
-    # Alignment: 2 = bottom-center with MarginV
-    # 'center' (sweet spot ~64% down: below main subject face/hands, well above Shorts bottom UI) -> MarginV=680
-    # 'bottom' (lower ~77% down: right above Shorts UI overlay) -> MarginV=440
     alignment = 2
-    margin_v = 680 if position == 'center' else 440
+    margin_v = 640 if position == 'center' else 430
+
+    # BGR hex colors in ASS (&HAABBGGRR)
+    if caption_style == 'boxed_dark':
+        style_line = (
+            f'Style: Default,Segoe UI,{font_size},&H00FFFFFF,&H0000FFFF,'
+            f'&H55000000,&H66000000,-1,0,0,0,100,100,0,0,3,12,0,{alignment},75,75,{margin_v},1'
+        )
+    elif caption_style == 'yellow_bold':
+        style_line = (
+            f'Style: Default,Segoe UI,{font_size},&H0018D9FF,&H00FFFFFF,'
+            f'&H00000000,&HA0000000,-1,0,0,0,100,100,0.3,0,1,7,3,{alignment},75,75,{margin_v},1'
+        )
+    else:
+        # Default 'white_bold': Hung Tich Cuc crisp white bold with sleek black outline + subtle shadow
+        style_line = (
+            f'Style: Default,Segoe UI,{font_size},&H00FFFFFF,&H0018D9FF,'
+            f'&H00000000,&H88000000,-1,0,0,0,100,100,0.2,0,1,5,2,{alignment},75,75,{margin_v},1'
+        )
+
+    watermark_style = (
+        'Style: Watermark,Segoe UI,30,&H70FFFFFF,&H00FFFFFF,&H90000000,&H00000000,'
+        '-1,0,0,0,100,100,0.8,0,1,2,1,9,42,42,48,1'
+    )
 
     header = f"""[Script Info]
 ScriptType: v4.00+
@@ -134,7 +165,8 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Arial,{font_size},&H00FFFFFF,&H0000FFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,{alignment},70,70,{margin_v},1
+{style_line}
+{watermark_style}
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -144,7 +176,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if sentence_boundaries:
         # Exact millisecond sentence-anchored subtitle splitting (100% verbatim match with voice!)
         for s_start, s_dur, s_text in sentence_boundaries:
-            sub_chunks = split_script_to_cues(s_text, max_words=6)
+            sub_chunks = split_script_to_cues(s_text, max_words=4)
             if not sub_chunks:
                 continue
             weights = [max(3, len(c)) for c in sub_chunks]
@@ -170,6 +202,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 cur = nxt
 
     lines = []
+    wm = str(brand_watermark or '').strip()
+    if wm:
+        safe_wm = wm.replace('\\', '\\\\').replace('{', '\\{').replace('}', '\\}')
+        lines.append(f'Dialogue: 1,0:00:00.00,{fmt_ass_time(max(3.5, total_voice_dur + 1.0))},Watermark,,0,0,0,,{safe_wm}')
+
     for st, en, txt in timed_events:
         safe_txt = txt.replace('\\', '\\\\').replace('{', '\\{').replace('}', '\\}')
         lines.append(f'Dialogue: 0,{fmt_ass_time(st)},{fmt_ass_time(en)},Default,,0,0,0,,{safe_txt}')
@@ -187,7 +224,7 @@ def render_reup_shorts(config):
 
     voice_mode = config.get('voiceMode', 'ai_voice')  # 'ai_voice' | 'vieneu' | 'vieneu_clone' | 'recorded_audio'
     voice_name = config.get('voiceName', 'vi-VN-NamMinhNeural')
-    voice_rate = config.get('voiceRate', '+5%')
+    voice_rate = config.get('voiceRate', '+10%')
     recorded_audio_path = config.get('recordedAudioPath')
     ref_audio_path = config.get('refAudioPath')
 
@@ -195,16 +232,25 @@ def render_reup_shorts(config):
     subtitle_cues = config.get('subtitleCues') or []
     show_subtitles = bool(config.get('showSubtitles', True))
     subtitle_position = config.get('subtitlePosition', 'center')  # 'center' | 'bottom'
-    subtitle_font_size = int(config.get('subtitleFontSize', 60))
+    subtitle_font_size = int(config.get('subtitleFontSize', 62))
+    caption_style = str(config.get('captionStyle', 'white_bold'))
 
     blur_top_pct = max(0, min(30, int(config.get('blurTopPct', 0))))
     blur_bottom_pct = max(0, min(30, int(config.get('blurBottomPct', 0))))
+    # Optional localized frosted blur patches at exact Y% (for floating text inside video like Hung Tich Cuc)
+    spot_blurs = config.get('spotBlurs') or []  # list of { "yPct": 68, "hPct": 12 }
+    mask_bar_style = str(config.get('maskBarStyle', 'blur'))  # 'blur' (frosted transparent) | 'dark_bar'
+    color_mask = str(config.get('colorMask', 'amber_channel'))    # 'amber_channel' | 'teal_cinematic' | 'dark_film' | 'none'
+    brand_watermark = str(config.get('brandWatermark', '')).strip()
+    video_speed = max(1.0, min(1.15, float(config.get('videoSpeed', 1.03))))
+
     flip_horizontal = bool(config.get('flipHorizontal', False))
     zoom_percent = max(100, min(120, int(config.get('zoomPercent', 100))))
     original_audio_vol = max(0.0, min(1.0, float(config.get('originalAudioVolume', 0.0))))
 
-    bgm_preset = config.get('bgmPreset', 'none')
-    bgm_volume = max(0.0, min(0.5, float(config.get('bgmVolume', 0.15))))
+    bgm_preset = config.get('bgmPreset', 'upbeat_shorts') or 'upbeat_shorts'
+    custom_bgm_path = config.get('customBgmPath')
+    bgm_volume = max(0.0, min(0.6, float(config.get('bgmVolume', 0.22))))
 
     temp_dir = os.path.join(os.path.dirname(output_path), f'temp_reup_{int(time.time() * 1000)}_{os.getpid()}')
     os.makedirs(temp_dir, exist_ok=True)
@@ -317,22 +363,29 @@ def render_reup_shorts(config):
         ass_name = 'subs.ass'
         ass_path = os.path.join(temp_dir, ass_name)
         rendered_sub_count = 0
-        if show_subtitles and (sentence_boundaries or subtitle_cues):
+        if (show_subtitles and (sentence_boundaries or subtitle_cues)) or brand_watermark:
             use_exact_boundaries = sentence_boundaries if (voice_mode in ('ai_voice', 'vieneu', 'vieneu_clone') and sentence_boundaries) else None
+            cues_to_render = subtitle_cues if show_subtitles else []
             rendered_sub_count = build_ass_subtitles(
-                subtitle_cues,
+                cues_to_render,
                 voice_dur,
                 ass_path,
                 position=subtitle_position,
                 font_size=subtitle_font_size,
-                sentence_boundaries=use_exact_boundaries
+                sentence_boundaries=use_exact_boundaries if show_subtitles else None,
+                caption_style=caption_style,
+                brand_watermark=brand_watermark
             )
+            has_ass_overlay = True
         else:
             show_subtitles = False
+            has_ass_overlay = False
 
-        # 4. Resolve optional BGM file
+        # 4. Resolve optional BGM file (custom uploaded MP3 or preset)
         bgm_file = None
-        if bgm_preset and bgm_preset != 'none':
+        if custom_bgm_path and os.path.exists(custom_bgm_path):
+            bgm_file = custom_bgm_path
+        elif bgm_preset and bgm_preset != 'none':
             assets_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../assets/bgm'))
             cand = os.path.join(assets_dir, f'{bgm_preset}.mp3')
             if os.path.exists(cand):
@@ -364,33 +417,87 @@ def render_reup_shorts(config):
 
         cur_v = 'vbase'
 
+        # Subtle anti-duplicate frame speed shift (e.g. 1.03x)
+        if video_speed > 1.005:
+            v_filters.append(f'[{cur_v}]setpts=PTS/{video_speed:.3f}[vspd]')
+            cur_v = 'vspd'
+
         if flip_horizontal:
             v_filters.append(f'[{cur_v}]hflip[vflip]')
             cur_v = 'vflip'
 
-        # Optional top blur strip (hides Chinese/foreign top banner on Douyin/TikTok clips)
+        # Channel Color Mask (signature look + fingerprint transform, subtle enough to keep footage natural)
+        color_mask_filters = {
+            'amber_channel': 'eq=contrast=1.05:saturation=1.08,colorbalance=rs=0.05:gs=0.02:bs=-0.04:rh=0.03:bh=-0.03,vignette=PI/6',
+            'teal_cinematic': 'eq=contrast=1.06:saturation=1.06,colorbalance=rs=-0.04:gs=0.02:bs=0.06:rh=-0.02:bh=0.04,vignette=PI/6',
+            'dark_film': 'eq=contrast=1.08:brightness=-0.03:saturation=0.95,vignette=PI/5'
+        }
+        if color_mask in color_mask_filters:
+            v_filters.append(f'[{cur_v}]{color_mask_filters[color_mask]}[vgrade]')
+            cur_v = 'vgrade'
+
+        def apply_blur_box(tag_in, x_px, y_px, w_px, h_px, idx_key, start_sec=None, end_sec=None):
+            if w_px <= 0 or h_px <= 0:
+                return tag_in
+            # Keep even dimensions >= 32px inside frame bounds so yuv420p crop/boxblur never fails
+            x_px = max(0, min(TW - 32, (int(x_px) // 2) * 2))
+            y_px = max(0, min(TH - 32, (int(y_px) // 2) * 2))
+            w_px = max(32, min(TW - x_px, (int(w_px) // 2) * 2))
+            h_px = max(32, min(TH - y_px, (int(h_px) // 2) * 2))
+
+            enable_clause = ''
+            has_start = start_sec not in (None, '')
+            has_end = end_sec not in (None, '')
+            if has_start or has_end:
+                s_val = max(0.0, float(start_sec)) if has_start else 0.0
+                e_val = float(end_sec) if (has_end and float(end_sec) > s_val) else 9999.0
+                enable_clause = f":enable='between(t,{s_val:.2f},{e_val:.2f})'"
+
+            tag_out = f'vmask_{idx_key}'
+            if mask_bar_style == 'dark_bar':
+                v_filters.append(
+                    f'[{tag_in}]drawbox=x={x_px}:y={y_px}:w={w_px}:h={h_px}:color=0x0D1117@0.92:t=fill{enable_clause}[{tag_out}]'
+                )
+            else:
+                b_tag = f'vb_{idx_key}'
+                m_tag = f'vm_{idx_key}'
+                s_tag = f'vs_{idx_key}'
+                # Adaptive boxblur radius respects yuv420p chroma plane limits even on small boxes
+                blur_r = max(2, min(26, (min(w_px, h_px) // 4) - 1))
+                v_filters.append(
+                    f'[{tag_in}]split=2[{m_tag}][{s_tag}];'
+                    f'[{s_tag}]crop={w_px}:{h_px}:{x_px}:{y_px},boxblur={blur_r}:3[{b_tag}];'
+                    f'[{m_tag}][{b_tag}]overlay={x_px}:{y_px}{enable_clause}[{tag_out}]'
+                )
+            return tag_out
+
         if blur_top_pct > 0:
-            bh = max(32, int(TH * blur_top_pct / 100))
-            v_filters.append(
-                f'[{cur_v}]split=2[vt_main][vt_src];'
-                f'[vt_src]crop={TW}:{bh}:0:0,boxblur=18:2[vt_blur];'
-                f'[vt_main][vt_blur]overlay=0:0[vtop]'
-            )
-            cur_v = 'vtop'
-
-        # Optional bottom blur strip
+            cur_v = apply_blur_box(cur_v, 0, 0, TW, int(TH * blur_top_pct / 100), 'top')
         if blur_bottom_pct > 0:
-            bh = max(32, int(TH * blur_bottom_pct / 100))
-            by = TH - bh
-            v_filters.append(
-                f'[{cur_v}]split=2[vb_main][vb_src];'
-                f'[vb_src]crop={TW}:{bh}:0:{by},boxblur=18:2[vb_blur];'
-                f'[vb_main][vb_blur]overlay=0:{by}[vbot]'
-            )
-            cur_v = 'vbot'
+            bh_b = max(36, int(TH * blur_bottom_pct / 100))
+            cur_v = apply_blur_box(cur_v, 0, TH - bh_b, TW, bh_b, 'bot')
+        for s_idx, sb in enumerate(spot_blurs):
+            try:
+                x_pct = max(0.0, min(95.0, float(sb.get('xPct', 0))))
+                y_pct = max(0.0, min(95.0, float(sb.get('yPct', 0))))
+                w_pct = max(4.0, min(100.0 - x_pct, float(sb.get('wPct', 100))))
+                h_pct = max(3.0, min(60.0, float(sb.get('hPct', 0))))
+                if h_pct > 0:
+                    cur_v = apply_blur_box(
+                        cur_v,
+                        int(TW * x_pct / 100),
+                        int(TH * y_pct / 100),
+                        int(TW * w_pct / 100),
+                        int(TH * h_pct / 100),
+                        f'sp{s_idx}',
+                        start_sec=sb.get('startSec'),
+                        end_sec=sb.get('endSec')
+                    )
+            except Exception:
+                pass
 
-        # Burn ASS subtitles (relative path inside cwd=temp_dir avoids Windows drive-letter colon escaping!)
-        if show_subtitles:
+        # Burn ASS subtitles & channel watermark (relative path inside cwd=temp_dir avoids Windows colon escaping!)
+        if has_ass_overlay:
             v_filters.append(f'[{cur_v}]ass={ass_name}[vout]')
             cur_v = 'vout'
         else:
@@ -399,7 +506,8 @@ def render_reup_shorts(config):
 
         # Audio inputs & mixing
         cmd = [ffmpeg_exe, '-y']
-        if src_dur < target_dur:
+        effective_src_dur = src_dur / video_speed if video_speed > 1.0 else src_dur
+        if effective_src_dur < target_dur:
             cmd.extend(['-stream_loop', '-1'])
         cmd.extend(['-i', os.path.abspath(src_video)])        # input 0: source video
         cmd.extend(['-i', os.path.abspath(voice_wav)])        # input 1: narration voice
@@ -407,8 +515,8 @@ def render_reup_shorts(config):
         audio_mix_inputs = []
         a_filters = []
 
-        # Voiceover track (input 1)
-        a_filters.append('[1:a]volume=1.0[avoice]')
+        # Voiceover track (input 1) — boost slightly so narration punches cleanly above BGM
+        a_filters.append('[1:a]acompressor=threshold=-16dB:ratio=2.5:attack=5:release=60,volume=1.18[avoice]')
         audio_mix_inputs.append('[avoice]')
 
         # Optional original clip audio (if requested > 0 and source has audio)
@@ -420,15 +528,18 @@ def render_reup_shorts(config):
         if bgm_file:
             cmd.extend(['-stream_loop', '-1', '-i', os.path.abspath(bgm_file)])
             fade_st = max(0.5, target_dur - 2.2)
-            a_filters.append(f'[2:a]volume={bgm_volume:.2f},afade=t=out:st={fade_st:.2f}:d=2.2[abgm]')
+            # Compensate for amix's 1/N attenuation so user-chosen bgm_volume sounds true & energetic
+            a_filters.append(f'[2:a]volume={bgm_volume * 1.45:.2f},afade=t=out:st={fade_st:.2f}:d=2.2[abgm]')
             audio_mix_inputs.append('[abgm]')
 
         if len(audio_mix_inputs) > 1:
+            n_in = len(audio_mix_inputs)
+            # amix averages inputs by 1/N; multiplying back by N keeps exact branch levels, alimiter guards peaks
             a_filters.append(
-                f"{''.join(audio_mix_inputs)}amix=inputs={len(audio_mix_inputs)}:duration=first,volume={len(audio_mix_inputs) * 0.75:.2f}[aout]"
+                f"{''.join(audio_mix_inputs)}amix=inputs={n_in}:duration=first,volume={float(n_in):.2f},alimiter=limit=0.92[aout]"
             )
         else:
-            a_filters.append('[avoice]anull[aout]')
+            a_filters.append('[avoice]alimiter=limit=0.92[aout]')
 
         full_filter = ';'.join(v_filters + a_filters)
 

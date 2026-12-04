@@ -27,6 +27,7 @@ import {
   Link2,
   Film
 } from 'lucide-react';
+import { buildReupWebChatPrompt } from '../../utils/reupPromptHelper';
 
 const REDDIT_TABS = [
   { id: 'positive', label: 'Tích cực & Chữa lành', emoji: '🌟', sub: 'MadeMeSmile · HumansBeingBros' },
@@ -233,7 +234,8 @@ export default function ShortsRadarTab({ onNavigate, onSendToReupStudio }) {
         durationSec: clip.durationSec || 25,
         postId: clip.source === 'reddit' ? clip.id : '',
         description: clip.description || '',
-        tone: toneOverride
+        tone: toneOverride,
+        videoUrl: clip.videoUrl || ''
       });
       setScriptResult(res.data);
     } catch (err) {
@@ -247,6 +249,19 @@ export default function ShortsRadarTab({ onNavigate, onSendToReupStudio }) {
     navigator.clipboard.writeText(text);
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(''), 1800);
+  };
+
+  const handleCopyClipPrompt = (clip, key, tone = scriptTone) => {
+    const prompt = buildReupWebChatPrompt({
+      title: clip.title || '',
+      sourceLabel: clip.source === 'reddit' ? `Reddit r/${clip.subreddit}` : 'YouTube Shorts',
+      durationSec: clip.durationSec || 25,
+      url: clip.permalink || clip.url || '',
+      videoUrl: clip.videoUrl || '',
+      note: clip.description || '',
+      tone
+    });
+    handleCopy(prompt, key);
   };
 
   const handleSaveToNotes = async () => {
@@ -354,7 +369,8 @@ export default function ShortsRadarTab({ onNavigate, onSendToReupStudio }) {
         postId: customResolvedInfo?.source === 'reddit' ? customResolvedInfo?.id : '',
         durationSec: Number(customDuration) || 25,
         description: customNote.trim(),
-        tone: customTone
+        tone: customTone,
+        videoUrl: customResolvedInfo?.videoUrl || ''
       });
       setCustomResult(res.data);
     } catch (err) {
@@ -656,31 +672,63 @@ export default function ShortsRadarTab({ onNavigate, onSendToReupStudio }) {
                 </div>
               )}
 
-              <button
-                type="submit"
-                disabled={customLoading}
-                className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 disabled:opacity-60 text-slate-950 font-bold text-xs shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition cursor-pointer"
-              >
-                {customLoading ? (
-                  <>
-                    <span className="w-4 h-4 rounded-full border-2 border-slate-950/30 border-t-slate-950 animate-spin" />
-                    <span>
-                      {customMode === 'mp4'
-                        ? 'AI đang xem từng khung hình video...'
-                        : 'AI đang biên kịch thuyết minh...'}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-4 h-4" />
-                    <span>
-                      {customMode === 'mp4'
-                        ? 'AI Xem Video MP4 & Viết Kịch Bản'
-                        : 'AI Viết Kịch Bản Thuyết Minh 25s'}
-                    </span>
-                  </>
-                )}
-              </button>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <button
+                  type="submit"
+                  disabled={customLoading}
+                  className="sm:col-span-2 py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 disabled:opacity-60 text-slate-950 font-bold text-xs shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  {customLoading ? (
+                    <>
+                      <span className="w-4 h-4 rounded-full border-2 border-slate-950/30 border-t-slate-950 animate-spin" />
+                      <span>
+                        {customMode === 'mp4'
+                          ? 'AI đang xem từng khung hình video...'
+                          : 'AI đang biên kịch thuyết minh...'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4" />
+                      <span>
+                        {customMode === 'mp4'
+                          ? 'AI Xem Video MP4 & Viết Kịch Bản'
+                          : 'AI Viết Kịch Bản Thuyết Minh 25s'}
+                      </span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const prompt = buildReupWebChatPrompt({
+                      title: customTitle.trim() || customResolvedInfo?.title || '',
+                      sourceLabel: customResolvedInfo?.platformLabel || (videoFile ? `File MP4: ${videoFile.name}` : 'Clip ngoài'),
+                      durationSec: Number(customDuration) || 25,
+                      url: customUrl.trim(),
+                      videoUrl: customResolvedInfo?.videoUrl || '',
+                      note: customNote.trim(),
+                      tone: customTone
+                    });
+                    handleCopy(prompt, 'custom_web_prompt');
+                  }}
+                  title="Copy Prompt chuẩn Hùng Tích Cực để dán sang ChatGPT / Claude / Gemini Web"
+                  className="py-3 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold text-xs border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-1.5 transition cursor-pointer"
+                >
+                  {copiedKey === 'custom_web_prompt' ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-500" />
+                      <span className="text-emerald-600 dark:text-emerald-400">Đã Copy!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-amber-500" />
+                      <span>Copy Prompt Web</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </form>
           </div>
 
@@ -1188,6 +1236,25 @@ export default function ShortsRadarTab({ onNavigate, onSendToReupStudio }) {
                     <span>AI Viết Kịch Bản 25s</span>
                   </button>
 
+                  <button
+                    type="button"
+                    onClick={() => handleCopyClipPrompt(clip, `card-prompt-${clip.id}`)}
+                    className="py-2.5 px-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-bold text-xs flex items-center gap-1 transition cursor-pointer shrink-0"
+                    title="Copy Prompt sang ChatGPT / Claude / Gemini Web khi cần tự hỏi hoặc model bận"
+                  >
+                    {copiedKey === `card-prompt-${clip.id}` ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-500" />
+                        <span className="text-emerald-600 dark:text-emerald-400">Đã Copy</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Prompt</span>
+                      </>
+                    )}
+                  </button>
+
                   {isReddit && clip.videoUrl && (
                     <a
                       href={clip.videoUrl}
@@ -1300,12 +1367,20 @@ export default function ShortsRadarTab({ onNavigate, onSendToReupStudio }) {
                 <div className="py-12 text-center space-y-3">
                   <div className="w-8 h-8 mx-auto rounded-full border-2 border-amber-500/30 border-t-amber-500 animate-spin" />
                   <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                    Đang đọc bình luận gốc và viết kịch bản thuyết minh ~{activeClip.durationSec || 25} giây...
+                    AI đang xem khung hình video, đọc bình luận & viết kịch bản ~{activeClip.durationSec || 25} giây...
                   </div>
                 </div>
               ) : scriptError ? (
-                <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-500">
-                  {scriptError}
+                <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 space-y-3">
+                  <div className="text-xs text-rose-500 font-semibold">{scriptError}</div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyClipPrompt(activeClip, 'modal-err-prompt')}
+                    className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedKey === 'modal-err-prompt' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedKey === 'modal-err-prompt' ? 'Đã Copy Prompt! Dán sang ChatGPT / Claude' : 'Copy Prompt sang Web Chat dùng tạm'}</span>
+                  </button>
                 </div>
               ) : scriptResult?.script ? (
                 <>
@@ -1447,6 +1522,16 @@ export default function ShortsRadarTab({ onNavigate, onSendToReupStudio }) {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleCopyClipPrompt(activeClip, 'modal-footer-prompt')}
+                        className="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                        title="Copy Prompt sang ChatGPT / Claude / Gemini Web để viết phương án khác"
+                      >
+                        {copiedKey === 'modal-footer-prompt' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedKey === 'modal-footer-prompt' ? 'Đã copy Prompt!' : 'Copy Prompt Web'}</span>
+                      </button>
+
                       {onSendToReupStudio && activeClip.videoUrl && (
                         <button
                           type="button"

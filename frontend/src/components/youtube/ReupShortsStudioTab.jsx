@@ -18,9 +18,15 @@ import {
   Music2,
   Radar,
   RefreshCw,
-  ExternalLink
+  ExternalLink,
+  Copy,
+  Check,
+  ClipboardPaste,
+  Plus,
+  X
 } from 'lucide-react';
 import ShortsRadarTab from './ShortsRadarTab';
+import { buildReupWebChatPrompt, parseWebChatScriptOutput } from '../../utils/reupPromptHelper';
 
 const AI_VOICES = [
   { id: 'vi-VN-NamMinhNeural', label: '🇻🇳 Nam Minh (Nam Trẻ · Sắc nét)' },
@@ -31,17 +37,32 @@ const AI_VOICES = [
 ];
 
 const BGM_OPTIONS = [
-  { id: 'none', label: 'Không nhạc nền' },
+  { id: 'upbeat_shorts', label: '🔥 Upbeat Shorts (126 BPM · Nhịp nhanh cuốn ★)' },
+  { id: 'none', label: 'Không nhạc nền (Chỉ giọng đọc)' },
   { id: 'warm_acoustic', label: 'Warm Acoustic (Ấm áp)' },
   { id: 'nostalgic_piano', label: 'Nostalgic Piano (Cảm xúc)' },
   { id: 'deep_reflection', label: 'Deep Reflection (Trầm lắng)' },
   { id: 'emotional_crescendo', label: 'Emotional Crescendo (Cao trào)' }
 ];
 
+const CAPTION_STYLES = [
+  { id: 'white_bold', label: 'Trắng Nét Hùng Tích Cực ★' },
+  { id: 'yellow_bold', label: 'Vàng Rực Viền Đậm' },
+  { id: 'boxed_dark', label: 'Nền Hộp Tối Hiện Đại' }
+];
+
+const COLOR_MASKS = [
+  { id: 'amber_channel', label: '🌟 Vàng Ấm Kênh ★' },
+  { id: 'teal_cinematic', label: '🎬 Xanh Teal Hiện Đại' },
+  { id: 'dark_film', label: '🎞️ Tối Điện Ảnh' },
+  { id: 'none', label: 'Màu gốc clip' }
+];
+
 const VOICE_RATES = [
   { id: '+0%', label: 'Chuẩn (1.0x)' },
-  { id: '+5%', label: 'Nhịp Shorts (+5%)' },
-  { id: '+10%', label: 'Nhanh cuốn (+10%)' },
+  { id: '+5%', label: 'Nhịp vừa (+5%)' },
+  { id: '+10%', label: 'Nhanh cuốn (+10% ★)' },
+  { id: '+14%', label: 'Cực nhanh (+14%)' },
   { id: '-4%', label: 'Chậm sâu (-4%)' }
 ];
 
@@ -80,6 +101,9 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
   const [subtitleText, setSubtitleText] = useState('');
   const [aiTone, setAiTone] = useState('positive_story');
   const [analyzing, setAnalyzing] = useState(false);
+  const [copiedWebPrompt, setCopiedWebPrompt] = useState(false);
+  const [showPasteBox, setShowPasteBox] = useState(false);
+  const [pastedWebText, setPastedWebText] = useState('');
 
   // Voice Mode & Built-in Mic Recorder
   const [voiceMode, setVoiceMode] = useState('vieneu'); // 'vieneu' | 'vieneu_clone' | 'recorded_audio' | 'ai_voice'
@@ -97,7 +121,7 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
   const [refAudioBlob, setRefAudioBlob] = useState(null);
   const [refAudioUrl, setRefAudioUrl] = useState('');
   const [voiceName, setVoiceName] = useState('vi-VN-NamMinhNeural');
-  const [voiceRate, setVoiceRate] = useState('+5%');
+  const [voiceRate, setVoiceRate] = useState('+10%');
   const [recordedBlob, setRecordedBlob] = useState(null);
   const [recordedAudioUrl, setRecordedAudioUrl] = useState('');
   const [isRecording, setIsRecording] = useState(false);
@@ -108,17 +132,27 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
   const timerRef = useRef(null);
   const previewAudioRef = useRef(null);
 
-  // Visual & Audio Polish (Hung Tich Cuc signature controls)
+  // Visual & Audio Polish (Hung Tich Cuc / Ngo Quanh The Gioi signature controls)
   const [showSubtitles, setShowSubtitles] = useState(true);
   const [subtitlePosition, setSubtitlePosition] = useState('center'); // 'center' | 'bottom'
-  const [subtitleFontSize, setSubtitleFontSize] = useState(60);
+  const [subtitleFontSize, setSubtitleFontSize] = useState(62);
+  const [captionStyle, setCaptionStyle] = useState('white_bold');
   const [blurTopPct, setBlurTopPct] = useState(0);
   const [blurBottomPct, setBlurBottomPct] = useState(0);
+  const [spotBlurs, setSpotBlurs] = useState([]); // [{ id, xPct, yPct, wPct, hPct, startSec, endSec }]
+  const [activeBlurId, setActiveBlurId] = useState('');
+  const previewBoxRef = useRef(null);
+  const blurDragRef = useRef(null);
+  const [maskBarStyle, setMaskBarStyle] = useState('blur'); // 'blur' | 'dark_bar'
+  const [colorMask, setColorMask] = useState('amber_channel');
+  const [brandWatermark, setBrandWatermark] = useState('@NgoQuanhTheGioi');
+  const [videoSpeed, setVideoSpeed] = useState(1.03);
   const [flipHorizontal, setFlipHorizontal] = useState(false);
-  const [zoomPercent, setZoomPercent] = useState(103);
+  const [zoomPercent, setZoomPercent] = useState(104);
   const [originalAudioVolume, setOriginalAudioVolume] = useState(0);
-  const [bgmPreset, setBgmPreset] = useState('warm_acoustic');
-  const [bgmVolume, setBgmVolume] = useState(0.15);
+  const [bgmPreset, setBgmPreset] = useState('upbeat_shorts');
+  const [customBgmFile, setCustomBgmFile] = useState(null);
+  const [bgmVolume, setBgmVolume] = useState(0.22);
 
   // Render & Upload state
   const [rendering, setRendering] = useState(false);
@@ -175,6 +209,102 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    const onPointerMove = (e) => {
+      const drag = blurDragRef.current;
+      const container = previewBoxRef.current;
+      if (!drag || !container) return;
+      const rect = container.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
+      const dxPct = ((e.clientX - drag.startX) / rect.width) * 100;
+      const dyPct = ((e.clientY - drag.startY) / rect.height) * 100;
+      const o = drag.orig;
+
+      let { xPct, yPct, wPct, hPct } = o;
+      const minW = 10;
+      const minH = 4;
+
+      if (drag.mode === 'move') {
+        xPct = Math.max(0, Math.min(100 - wPct, o.xPct + dxPct));
+        yPct = Math.max(0, Math.min(100 - hPct, o.yPct + dyPct));
+      } else {
+        if (drag.mode.includes('e')) {
+          wPct = Math.max(minW, Math.min(100 - o.xPct, o.wPct + dxPct));
+        }
+        if (drag.mode.includes('s')) {
+          hPct = Math.max(minH, Math.min(60, Math.min(100 - o.yPct, o.hPct + dyPct)));
+        }
+        if (drag.mode.includes('w')) {
+          const maxLeft = o.xPct + o.wPct - minW;
+          const nextX = Math.max(0, Math.min(maxLeft, o.xPct + dxPct));
+          wPct = o.xPct + o.wPct - nextX;
+          xPct = nextX;
+        }
+        if (drag.mode.includes('n')) {
+          const maxTop = o.yPct + o.hPct - minH;
+          const nextY = Math.max(0, Math.min(maxTop, o.yPct + dyPct));
+          const nextH = o.yPct + o.hPct - nextY;
+          if (nextH <= 60) {
+            hPct = nextH;
+            yPct = nextY;
+          }
+        }
+      }
+
+      const round1 = (v) => Math.round(v * 10) / 10;
+      setSpotBlurs((prev) =>
+        prev.map((b) =>
+          b.id === drag.boxId
+            ? { ...b, xPct: round1(xPct), yPct: round1(yPct), wPct: round1(wPct), hPct: round1(hPct) }
+            : b
+        )
+      );
+    };
+
+    const onPointerUp = () => {
+      blurDragRef.current = null;
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+    };
+  }, []);
+
+  const addSpotBlurBox = () => {
+    const id = `blur_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    // Smartly place box 1 near lower watermark area, box 2 near upper text area
+    const yPct = spotBlurs.length === 0 ? 68 : spotBlurs.length === 1 ? 17 : 42;
+    const newBox = { id, xPct: 8, yPct, wPct: 84, hPct: 12, startSec: '', endSec: '' };
+    setSpotBlurs((prev) => [...prev, newBox]);
+    setActiveBlurId(id);
+  };
+
+  const removeSpotBlurBox = (id) => {
+    setSpotBlurs((prev) => prev.filter((b) => b.id !== id));
+    if (activeBlurId === id) setActiveBlurId('');
+  };
+
+  const updateSpotBlurField = (id, field, value) => {
+    setSpotBlurs((prev) => prev.map((b) => (b.id === id ? { ...b, [field]: value } : b)));
+  };
+
+  const startBlurInteraction = (e, box, mode) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setActiveBlurId(box.id);
+    blurDragRef.current = {
+      boxId: box.id,
+      mode,
+      startX: e.clientX,
+      startY: e.clientY,
+      orig: { xPct: box.xPct, yPct: box.yPct, wPct: box.wPct, hPct: box.hPct }
+    };
+  };
 
   const handlePreviewVieneu = async () => {
     setPreviewingVieneu(true);
@@ -357,12 +487,19 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
       fd.append('showSubtitles', String(showSubtitles));
       fd.append('subtitlePosition', subtitlePosition);
       fd.append('subtitleFontSize', String(subtitleFontSize));
+      fd.append('captionStyle', captionStyle);
       fd.append('blurTopPct', String(blurTopPct));
       fd.append('blurBottomPct', String(blurBottomPct));
+      fd.append('spotBlurs', JSON.stringify(spotBlurs));
+      fd.append('maskBarStyle', maskBarStyle);
+      fd.append('colorMask', colorMask);
+      fd.append('brandWatermark', brandWatermark.trim());
+      fd.append('videoSpeed', String(videoSpeed));
       fd.append('flipHorizontal', String(flipHorizontal));
       fd.append('zoomPercent', String(zoomPercent));
       fd.append('originalAudioVolume', String(originalAudioVolume));
       fd.append('bgmPreset', bgmPreset);
+      if (customBgmFile) fd.append('bgmFile', customBgmFile);
       fd.append('bgmVolume', String(bgmVolume));
 
       const res = await axios.post('/api/youtube/render-reup-shorts', fd, {
@@ -485,7 +622,10 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
             {/* 9:16 Live Preview Frame */}
             {videoPreviewUrl ? (
               <div className="space-y-3">
-                <div className="relative mx-auto w-full max-w-[270px] aspect-[9/16] rounded-2xl overflow-hidden bg-black border-2 border-slate-800 shadow-xl">
+                <div
+                  ref={previewBoxRef}
+                  className="relative mx-auto w-full max-w-[270px] aspect-[9/16] rounded-2xl overflow-hidden bg-black border-2 border-slate-800 shadow-xl select-none"
+                >
                   <video
                     src={videoPreviewUrl}
                     controls
@@ -497,50 +637,225 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
                     }}
                   />
 
-                  {/* Visual preview of Top Blur Mask */}
-                  {blurTopPct > 0 && (
-                    <div
-                      className="absolute top-0 left-0 right-0 backdrop-blur-md bg-black/25 pointer-events-none border-b border-white/20 flex items-center justify-center"
-                      style={{ height: `${blurTopPct}%` }}
-                    >
-                      <span className="text-[9px] font-bold text-white/80 uppercase tracking-wider">
-                        Vùng làm mờ trên ({blurTopPct}%)
+                  {/* Subtle Watermark Preview Top-Right */}
+                  {brandWatermark && (
+                    <div className="absolute top-3 right-3 pointer-events-none">
+                      <span className="text-[9px] font-bold text-white/60 drop-shadow tracking-wide">
+                        {brandWatermark}
                       </span>
                     </div>
                   )}
 
-                  {/* Visual preview of Bottom Blur Mask */}
-                  {blurBottomPct > 0 && (
+                  {/* Visual preview of Top Mask */}
+                  {blurTopPct > 0 && (
                     <div
-                      className="absolute bottom-0 left-0 right-0 backdrop-blur-md bg-black/25 pointer-events-none border-t border-white/20 flex items-center justify-center"
-                      style={{ height: `${blurBottomPct}%` }}
+                      className={`absolute top-0 left-0 right-0 pointer-events-none flex items-center justify-center ${
+                        maskBarStyle === 'dark_bar'
+                          ? 'bg-[#0D1117]/90 border-b border-white/10'
+                          : 'backdrop-blur-md bg-white/5 border-b border-white/15'
+                      }`}
+                      style={{ height: `${blurTopPct}%` }}
                     >
-                      <span className="text-[9px] font-bold text-white/80 uppercase tracking-wider">
-                        Vùng làm mờ dưới ({blurBottomPct}%)
+                      <span className="text-[9px] font-bold text-white/60 uppercase tracking-wider">
+                        {maskBarStyle === 'dark_bar' ? 'Thanh tối trên' : 'Kính mờ trên'} ({blurTopPct}%)
                       </span>
                     </div>
                   )}
+
+                  {/* Visual preview of Bottom Mask */}
+                  {blurBottomPct > 0 && (
+                    <div
+                      className={`absolute bottom-0 left-0 right-0 pointer-events-none flex items-center justify-center ${
+                        maskBarStyle === 'dark_bar'
+                          ? 'bg-[#0D1117]/90 border-t border-white/10'
+                          : 'backdrop-blur-md bg-white/5 border-t border-white/15'
+                      }`}
+                      style={{ height: `${blurBottomPct}%` }}
+                    >
+                      <span className="text-[9px] font-bold text-white/45 uppercase tracking-wider">
+                        {maskBarStyle === 'dark_bar' ? 'Thanh tối dưới' : 'Kính mờ dưới'} ({blurBottomPct}%)
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Interactive Drag & Resize Blur Boxes (CapCut-style free placement) */}
+                  {spotBlurs.map((box, bIdx) => {
+                    const isActive = box.id === activeBlurId;
+                    const timeTag =
+                      box.startSec !== '' || box.endSec !== ''
+                        ? ` · ${box.startSec || 0}–${box.endSec || '∞'}s`
+                        : '';
+                    return (
+                      <div
+                        key={box.id}
+                        onPointerDown={(e) => startBlurInteraction(e, box, 'move')}
+                        className={`absolute z-20 touch-none cursor-move flex items-center justify-center transition-colors ${
+                          maskBarStyle === 'dark_bar'
+                            ? 'bg-[#0D1117]/90'
+                            : 'backdrop-blur-md bg-white/10'
+                        } ${
+                          isActive
+                            ? 'border-2 border-amber-400 shadow-[0_0_0_1px_rgba(0,0,0,0.6)]'
+                            : 'border border-dashed border-white/75 hover:border-amber-300'
+                        }`}
+                        style={{
+                          left: `${box.xPct}%`,
+                          top: `${box.yPct}%`,
+                          width: `${box.wPct}%`,
+                          height: `${box.hPct}%`
+                        }}
+                        title="Kéo để di chuyển ô che, nắm viền/góc để giãn to nhỏ"
+                      >
+                        <span className="px-1.5 py-0.5 rounded bg-black/60 text-[9px] font-bold text-white pointer-events-none whitespace-nowrap">
+                          #{bIdx + 1}{timeTag}
+                        </span>
+
+                        {/* Delete box button */}
+                        <button
+                          type="button"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeSpotBlurBox(box.id);
+                          }}
+                          className="absolute -top-2 -right-2 w-4 h-4 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow cursor-pointer"
+                          title="Xóa ô che này"
+                        >
+                          <X className="w-2.5 h-2.5" />
+                        </button>
+
+                        {/* 4 Edge & Corner Resize Handles */}
+                        <div
+                          onPointerDown={(e) => startBlurInteraction(e, box, 'n')}
+                          className="absolute -top-1 left-2 right-2 h-2 cursor-ns-resize"
+                        />
+                        <div
+                          onPointerDown={(e) => startBlurInteraction(e, box, 's')}
+                          className="absolute -bottom-1 left-2 right-2 h-2 cursor-ns-resize"
+                        />
+                        <div
+                          onPointerDown={(e) => startBlurInteraction(e, box, 'w')}
+                          className="absolute top-2 bottom-2 -left-1 w-2 cursor-ew-resize"
+                        />
+                        <div
+                          onPointerDown={(e) => startBlurInteraction(e, box, 'e')}
+                          className="absolute top-2 bottom-2 -right-1 w-2 cursor-ew-resize"
+                        />
+                        <div
+                          onPointerDown={(e) => startBlurInteraction(e, box, 'se')}
+                          className="absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-amber-400 border-2 border-slate-950 cursor-nwse-resize shadow"
+                        />
+                        <div
+                          onPointerDown={(e) => startBlurInteraction(e, box, 'nw')}
+                          className="absolute -top-1.5 -left-1.5 w-3 h-3 rounded-full bg-white border border-slate-900 cursor-nwse-resize"
+                        />
+                      </div>
+                    );
+                  })}
 
                   {/* Visual preview of Center/Bottom Subtitle */}
                   {showSubtitles && (
                     <div
                       className={`absolute left-3 right-3 pointer-events-none text-center ${
                         subtitlePosition === 'center'
-                          ? 'top-[62%] -translate-y-1/2'
+                          ? 'top-[64%] -translate-y-1/2'
                           : 'top-[76%] -translate-y-1/2'
                       }`}
                     >
                       <span
-                        className="inline-block font-extrabold text-white leading-snug px-1"
+                        className={`inline-block font-extrabold leading-snug ${
+                          captionStyle === 'boxed_dark'
+                            ? 'bg-black/75 text-white px-2.5 py-0.5 rounded-lg shadow-lg'
+                            : captionStyle === 'white_bold'
+                              ? 'text-white px-1'
+                              : 'text-[#FFD918] px-1'
+                        }`}
                         style={{
-                          fontSize: `${Math.max(12, Math.round(subtitleFontSize * 0.26))}px`,
+                          fontSize: `${Math.max(13, Math.round(subtitleFontSize * 0.24))}px`,
                           textShadow:
-                            '-2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 2px 6px rgba(0,0,0,0.9)'
+                            captionStyle === 'boxed_dark'
+                              ? 'none'
+                              : '-2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 3px 6px rgba(0,0,0,0.95)'
                         }}
                       >
                         {firstCuePreview}
                       </span>
                     </div>
+                  )}
+                </div>
+
+                {/* Quick Toolbar for Interactive Blur Mask Boxes */}
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                      Ô che chữ tự do ({spotBlurs.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={addSpotBlurBox}
+                      className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Thêm ô che chữ</span>
+                    </button>
+                  </div>
+
+                  {spotBlurs.length > 0 ? (
+                    <div className="space-y-1.5">
+                      {spotBlurs.map((box, bIdx) => (
+                        <div
+                          key={box.id}
+                          onClick={() => setActiveBlurId(box.id)}
+                          className={`flex flex-wrap items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg border text-[11px] cursor-pointer ${
+                            box.id === activeBlurId
+                              ? 'bg-amber-500/10 border-amber-500/40 text-slate-900 dark:text-white'
+                              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          <span className="font-bold">
+                            #{bIdx + 1} ({Math.round(box.wPct)}×{Math.round(box.hPct)}%)
+                          </span>
+                          <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.5"
+                              value={box.startSec}
+                              onChange={(e) => updateSpotBlurField(box.id, 'startSec', e.target.value)}
+                              placeholder="Từ s"
+                              title="Bỏ trống = từ đầu video (0s)"
+                              className="w-12 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[10px] text-center"
+                            />
+                            <span className="text-slate-400">–</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.5"
+                              value={box.endSec}
+                              onChange={(e) => updateSpotBlurField(box.id, 'endSec', e.target.value)}
+                              placeholder="Hết"
+                              title="Bỏ trống = che hết clip (VD: 2.5 để chỉ che 2.5s đầu)"
+                              className="w-12 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[10px] text-center"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => removeSpotBlurBox(box.id)}
+                              className="p-0.5 text-rose-500 hover:text-rose-400 cursor-pointer"
+                              title="Xóa ô che"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                        Kéo giữa ô để đặt vị trí, nắm chấm vàng để giãn kích thước. Để trống Từ/Hết = che cả video.
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                      Clip sạch chữ thì khỏi cần ô che; clip có chữ/logo chỗ nào thì bấm <b>+ Thêm ô che chữ</b> rồi kéo phủ lên đúng chỗ đó.
+                    </p>
                   )}
                 </div>
 
@@ -697,10 +1012,87 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
                 <Type className="w-4 h-4 text-amber-500" />
                 <span>2. Lời Thuyết Minh & Phụ Đề Giữa Màn Hình</span>
               </h2>
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                {wordCount} từ · ước tính ~{estSeconds}s đọc
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const prompt = buildReupWebChatPrompt({
+                      title: videoTitle.trim(),
+                      sourceLabel: sourceLabel || (videoFile ? `File MP4: ${videoFile.name}` : 'Clip Shorts'),
+                      durationSec: 25,
+                      url: remoteVideoUrl || '',
+                      videoUrl: remoteVideoUrl || '',
+                      tone: aiTone
+                    });
+                    navigator.clipboard.writeText(prompt);
+                    setCopiedWebPrompt(true);
+                    setTimeout(() => setCopiedWebPrompt(false), 1800);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
+                  title="Copy Prompt chuẩn Hùng Tích Cực sang ChatGPT / Claude / Gemini Web"
+                >
+                  {copiedWebPrompt ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                  <span>{copiedWebPrompt ? 'Đã copy Prompt!' : 'Copy Prompt Web Chat'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowPasteBox((v) => !v)}
+                  className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
+                  title="Dán JSON hoặc đoạn kịch bản lấy từ ChatGPT / Claude / Gemini Web"
+                >
+                  <ClipboardPaste className="w-3 h-3 text-indigo-500" />
+                  <span>Dán KQ Web Chat</span>
+                </button>
+
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  {wordCount} từ · ước tính ~{estSeconds}s đọc
+                </span>
+              </div>
             </div>
+
+            {showPasteBox && (
+              <div className="p-3.5 rounded-xl bg-indigo-500/5 border border-indigo-500/25 space-y-2.5">
+                <div className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                  Dán kết quả JSON (hoặc đoạn lời thoại) từ ChatGPT / Claude / Gemini Web:
+                </div>
+                <textarea
+                  rows={4}
+                  value={pastedWebText}
+                  onChange={(e) => setPastedWebText(e.target.value)}
+                  placeholder='Dán nguyên khối JSON chatbot trả về (hoặc dán thẳng đoạn văn thuyết minh)...'
+                  className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                />
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowPasteBox(false);
+                      setPastedWebText('');
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer"
+                  >
+                    Đóng
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const parsed = parseWebChatScriptOutput(pastedWebText, (txt) => autoSplitCues(txt, 6));
+                      if (!parsed) return;
+                      if (parsed.title) setVideoTitle(parsed.title);
+                      if (parsed.fullScript) setFullScript(parsed.fullScript);
+                      if (parsed.subtitleCues?.length) setSubtitleText(parsed.subtitleCues.join('\n'));
+                      if (parsed.commentQuestion) setUploadDescription(parsed.commentQuestion);
+                      setShowPasteBox(false);
+                      setPastedWebText('');
+                    }}
+                    className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
+                  >
+                    Áp dụng vào Xưởng
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -1005,14 +1397,14 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
           <div className="app-card p-5 space-y-4">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Sliders className="w-4 h-4 text-amber-500" />
-              <span>4. Tinh Chỉnh Phụ Đề, Che Chữ Gốc & Nhạc Nền</span>
+              <span>4. Style Caption, Mask Màu Kênh, Che Chữ Gốc & Nhạc Nền</span>
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              {/* Subtitle Toggle & Position */}
+              {/* Subtitle Toggle, Style & Position */}
               <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-2.5">
                 <label className="flex items-center justify-between font-bold text-slate-800 dark:text-slate-100 cursor-pointer">
-                  <span>Đốt phụ đề trắng viền đen</span>
+                  <span>Hiển thị Caption phụ đề</span>
                   <input
                     type="checkbox"
                     checked={showSubtitles}
@@ -1023,6 +1415,18 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
 
                 {showSubtitles && (
                   <>
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-1">Kiểu Caption</label>
+                      <select
+                        value={captionStyle}
+                        onChange={(e) => setCaptionStyle(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold text-slate-800 dark:text-slate-100"
+                      >
+                        {CAPTION_STYLES.map((c) => (
+                          <option key={c.id} value={c.id}>{c.label}</option>
+                        ))}
+                      </select>
+                    </div>
                     <div className="grid grid-cols-2 gap-1.5">
                       <button
                         type="button"
@@ -1049,13 +1453,13 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
                     </div>
                     <div>
                       <div className="flex justify-between text-[11px] text-slate-500 mb-1">
-                        <span>Cỡ chữ phụ đề</span>
+                        <span>Cỡ chữ Caption</span>
                         <b>{subtitleFontSize}px</b>
                       </div>
                       <input
                         type="range"
-                        min={44}
-                        max={78}
+                        min={52}
+                        max={92}
                         value={subtitleFontSize}
                         onChange={(e) => setSubtitleFontSize(Number(e.target.value))}
                         className="w-full accent-amber-500"
@@ -1065,111 +1469,185 @@ export default function ReupShortsStudioTab({ prefill, onNavigate, status }) {
                 )}
               </div>
 
-              {/* Anti-text blur + Mirror + Zoom */}
+              {/* Channel Color Mask + Anti-Text Mask Bars + Watermark */}
               <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-2.5">
-                <div>
-                  <div className="flex justify-between text-[11px] text-slate-600 dark:text-slate-300 mb-0.5">
-                    <span>Làm mờ mép trên (che chữ gốc)</span>
-                    <b>{blurTopPct}%</b>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[11px] text-slate-500 mb-1">Mask màu kênh</label>
+                    <select
+                      value={colorMask}
+                      onChange={(e) => setColorMask(e.target.value)}
+                      className="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold text-slate-800 dark:text-slate-100 text-[11px]"
+                    >
+                      {COLOR_MASKS.map((m) => (
+                        <option key={m.id} value={m.id}>{m.label}</option>
+                      ))}
+                    </select>
                   </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={25}
-                    value={blurTopPct}
-                    onChange={(e) => setBlurTopPct(Number(e.target.value))}
-                    className="w-full accent-amber-500"
-                  />
-                </div>
-                <div>
-                  <div className="flex justify-between text-[11px] text-slate-600 dark:text-slate-300 mb-0.5">
-                    <span>Làm mờ mép dưới</span>
-                    <b>{blurBottomPct}%</b>
+                  <div>
+                    <label className="block text-[11px] text-slate-500 mb-1">Kiểu che chữ gốc</label>
+                    <select
+                      value={maskBarStyle}
+                      onChange={(e) => setMaskBarStyle(e.target.value)}
+                      className="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold text-slate-800 dark:text-slate-100 text-[11px]"
+                    >
+                      <option value="blur">Kính mờ trong suốt ★</option>
+                      <option value="dark_bar">Thanh tối (khi cần che đậm)</option>
+                    </select>
                   </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={25}
-                    value={blurBottomPct}
-                    onChange={(e) => setBlurBottomPct(Number(e.target.value))}
-                    className="w-full accent-amber-500"
-                  />
                 </div>
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <label className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={flipHorizontal}
-                      onChange={(e) => setFlipHorizontal(e.target.checked)}
-                      className="accent-amber-500"
-                    />
-                    <FlipHorizontal2 className="w-3.5 h-3.5" />
-                    <span>Lật ngang</span>
-                  </label>
-                  <span className="text-[11px] text-slate-500">
-                    Zoom: <b>{zoomPercent}%</b>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <div className="flex justify-between text-[11px] text-slate-600 dark:text-slate-300 mb-0.5">
+                      <span>Mờ mép trên</span>
+                      <b>{blurTopPct}%</b>
+                    </div>
                     <input
                       type="range"
-                      min={100}
-                      max={115}
-                      value={zoomPercent}
-                      onChange={(e) => setZoomPercent(Number(e.target.value))}
-                      className="w-20 ml-1.5 align-middle accent-amber-500"
+                      min={0}
+                      max={25}
+                      value={blurTopPct}
+                      onChange={(e) => setBlurTopPct(Number(e.target.value))}
+                      className="w-full accent-amber-500"
                     />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-[11px] text-slate-600 dark:text-slate-300 mb-0.5">
+                      <span>Mờ mép dưới</span>
+                      <b>{blurBottomPct}%</b>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={25}
+                      value={blurBottomPct}
+                      onChange={(e) => setBlurBottomPct(Number(e.target.value))}
+                      className="w-full accent-amber-500"
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px]">
+                  <span className="text-slate-600 dark:text-slate-300">
+                    Ô che kéo tự do trên video: <b>{spotBlurs.length} ô</b>
                   </span>
+                  <button
+                    type="button"
+                    onClick={addSpotBlurBox}
+                    className="text-amber-600 dark:text-amber-400 font-bold hover:underline flex items-center gap-0.5 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" /> Thêm ô che
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2 items-center pt-0.5">
+                  <input
+                    type="text"
+                    value={brandWatermark}
+                    onChange={(e) => setBrandWatermark(e.target.value)}
+                    placeholder="@NgoQuanhTheGioi"
+                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-800 dark:text-slate-100"
+                    title="Chữ nhận diện kênh trên đầu video"
+                  />
+                  <div className="flex items-center justify-end gap-2">
+                    <label className="flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-200 cursor-pointer text-[11px]">
+                      <input
+                        type="checkbox"
+                        checked={flipHorizontal}
+                        onChange={(e) => setFlipHorizontal(e.target.checked)}
+                        className="accent-amber-500"
+                      />
+                      <FlipHorizontal2 className="w-3 h-3" />
+                      <span>Lật</span>
+                    </label>
+                    <span className="text-[11px] text-slate-500">
+                      Zoom <b>{zoomPercent}%</b>
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              {/* Audio Mix */}
-              <div className="sm:col-span-2 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
-                <div>
-                  <div className="flex justify-between text-[11px] text-slate-600 dark:text-slate-300 mb-1">
-                    <span className="flex items-center gap-1">
-                      <Volume2 className="w-3.5 h-3.5" /> Âm thanh gốc clip
-                    </span>
-                    <b>{Math.round(originalAudioVolume * 100)}%</b>
+              {/* Audio Mix + Custom BGM Upload */}
+              <div className="sm:col-span-2 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+                  <div>
+                    <div className="flex justify-between text-[11px] text-slate-600 dark:text-slate-300 mb-1">
+                      <span className="flex items-center gap-1">
+                        <Volume2 className="w-3.5 h-3.5" /> Âm thanh gốc clip
+                      </span>
+                      <b>{Math.round(originalAudioVolume * 100)}%</b>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={0.5}
+                      step={0.05}
+                      value={originalAudioVolume}
+                      onChange={(e) => setOriginalAudioVolume(Number(e.target.value))}
+                      className="w-full accent-rose-500"
+                    />
                   </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={0.5}
-                    step={0.05}
-                    value={originalAudioVolume}
-                    onChange={(e) => setOriginalAudioVolume(Number(e.target.value))}
-                    className="w-full accent-rose-500"
-                  />
+
+                  <div>
+                    <label className="block text-[11px] text-slate-600 dark:text-slate-300 mb-1 flex items-center gap-1">
+                      <Music2 className="w-3.5 h-3.5 text-amber-500" /> Nhạc nền sạch (BGM)
+                    </label>
+                    <select
+                      value={bgmPreset}
+                      onChange={(e) => setBgmPreset(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100"
+                    >
+                      {BGM_OPTIONS.map((b) => (
+                        <option key={b.id} value={b.id}>{b.label}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-[11px] text-slate-600 dark:text-slate-300 mb-1">
+                      <span>Âm lượng nhạc nền</span>
+                      <b>{Math.round(bgmVolume * 100)}%</b>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.05}
+                      max={0.40}
+                      step={0.02}
+                      value={bgmVolume}
+                      disabled={bgmPreset === 'none' && !customBgmFile}
+                      onChange={(e) => setBgmVolume(Number(e.target.value))}
+                      className="w-full accent-amber-500 disabled:opacity-40"
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-[11px] text-slate-600 dark:text-slate-300 mb-1 flex items-center gap-1">
-                    <Music2 className="w-3.5 h-3.5 text-amber-500" /> Nhạc nền sạch (BGM)
-                  </label>
-                  <select
-                    value={bgmPreset}
-                    onChange={(e) => setBgmPreset(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100"
-                  >
-                    {BGM_OPTIONS.map((b) => (
-                      <option key={b.id} value={b.id}>{b.label}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <div className="flex justify-between text-[11px] text-slate-600 dark:text-slate-300 mb-1">
-                    <span>Âm lượng nhạc nền</span>
-                    <b>{Math.round(bgmVolume * 100)}%</b>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800 text-[11px]">
+                  <span className="text-slate-500 dark:text-slate-400">
+                    {customBgmFile
+                      ? `Đang dùng beat riêng: ${customBgmFile.name}`
+                      : 'Hoặc dùng beat MP3 riêng từ máy (ưu tiên nhạc sạch bản quyền):'}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <label className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200 hover:border-amber-500 cursor-pointer">
+                      <input
+                        type="file"
+                        accept="audio/*,.mp3,.wav,.m4a"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) setCustomBgmFile(f);
+                        }}
+                      />
+                      {customBgmFile ? 'Đổi nhạc riêng' : '+ Tải MP3 nhạc riêng'}
+                    </label>
+                    {customBgmFile && (
+                      <button
+                        type="button"
+                        onClick={() => setCustomBgmFile(null)}
+                        className="text-rose-500 font-bold cursor-pointer"
+                      >
+                        Bỏ
+                      </button>
+                    )}
                   </div>
-                  <input
-                    type="range"
-                    min={0.05}
-                    max={0.35}
-                    step={0.05}
-                    value={bgmVolume}
-                    disabled={bgmPreset === 'none'}
-                    onChange={(e) => setBgmVolume(Number(e.target.value))}
-                    className="w-full accent-amber-500 disabled:opacity-40"
-                  />
                 </div>
               </div>
             </div>

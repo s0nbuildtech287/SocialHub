@@ -226,11 +226,13 @@ export async function fetchRedditViralShorts({ category = 'positive', refresh = 
 
 export async function fetchRedditTopComments(postId, limit = 8) {
   if (!postId) return [];
+  const cleanId = String(postId).replace(/^t3_/, '').trim();
+  if (!cleanId) return [];
+
   try {
-    const cleanId = String(postId).replace(/^t3_/, '');
     const res = await axios.get('https://arctic-shift.photon-reddit.com/api/comments/search', {
       params: {
-        link_id: `t3_${cleanId}`,
+        link_id: cleanId,
         limit: 40,
         sort: 'desc'
       },
@@ -245,11 +247,12 @@ export async function fetchRedditTopComments(postId, limit = 8) {
         score: Number(c.score || 0),
         body: String(c.body).slice(0, 260)
       }));
-    return list;
+    if (list.length > 0) return list;
   } catch (err) {
-    console.warn('Could not fetch Reddit comments:', err.message);
-    return [];
+    console.warn('Could not fetch Reddit comments from Arctic Shift:', err.message);
   }
+
+  return [];
 }
 
 function parseIsoDurationSec(iso) {
@@ -452,53 +455,170 @@ function splitVerbatimToSubtitleCues(scriptText, maxWords = 6) {
   return cues.map((c) => c.trim()).filter(Boolean);
 }
 
-export async function generateShortsCommentaryScript({
-  title,
-  source = 'reddit',
-  subreddit = '',
-  durationSec = 25,
-  postId = '',
-  description = '',
-  tone = 'positive_story' // 'positive_story' | 'curious_fact' | 'funny_twist'
-}) {
-  const settings = db.getSettings();
-  const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY;
+function resolveSubtitleCues(fullScript, rawCues) {
+  const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  const fullNorm = norm(fullScript);
+  if (!fullNorm) return [];
 
-  let topComments = [];
-  if (source === 'reddit' && postId) {
-    topComments = await fetchRedditTopComments(postId, 6);
+  if (Array.isArray(rawCues) && rawCues.length > 0) {
+    const cleanedCues = rawCues.map((c) => norm(c)).filter(Boolean);
+    const rejoined = cleanedCues.join(' ');
+    // Keep Gemini's natural Vietnamese phrase breaks when they match fullScript verbatim
+    if (rejoined.toLowerCase() === fullNorm.toLowerCase() && cleanedCues.every((c) => c.split(' ').length <= 8)) {
+      return cleanedCues;
+    }
   }
+  return splitVerbatimToSubtitleCues(fullNorm, 6);
+}
 
-  const commentsText = topComments.length > 0
-    ? topComments.map((c, i) => `${i + 1}. (${c.score} ups): ${c.body}`).join('\n')
-    : '(Không có bình luận đính kèm)';
+const GEMINI_SCRIPT_MODELS = [
+  'gemini-3.5-flash',
+  'gemini-3-flash-preview',
+  'gemini-3.1-flash-lite',
+  'gemini-3.8-flash',
+  'gemini-3.5-flash-lite'
+];
 
-  const toneGuide = {
-    positive_story: 'Giọng kể tích cực, ấm áp, lành mạnh, không nói tục, kết thúc truyền năng lượng tích cực như kênh Hùng Tích Cực.',
-    curious_fact: 'Giọng kể tò mò, sắc bén, giải thích góc nhìn lạ/kiến thức thú vị khiến người xem muốn xem tới giây cuối.',
-    funny_twist: 'Giọng kể duyên dáng, hài hước đời thường, dẫn dắt tới cú twist bất ngờ để kích thích người xem bình luận.'
-  }[tone] || 'Giọng kể tích cực, tự nhiên, cuốn hút khán giả Việt Nam.';
+const TONE_GUIDE_MAP = {
+  positive_story: 'Giọng kể tích cực, ấm áp, lành mạnh, không nói tục, kết thúc truyền năng lượng tích cực như kênh Hùng Tích Cực.',
+  curious_fact: 'Giọng kể tò mò, sắc bén, giải thích góc nhìn lạ/kiến thức thú vị khiến người xem muốn xem tới giây cuối.',
+  funny_twist: 'Giọng kể duyên dáng, hài hước đời thường, dẫn dắt tới cú twist bất ngờ để kích thích người xem bình luận.'
+};
 
-  const targetWords = Math.max(45, Math.min(95, Math.round((durationSec || 25) * 2.6)));
+function getToneGuide(tone) {
+  return TONE_GUIDE_MAP[tone] || 'Giọng kể tích cực, tự nhiên, cuốn hút khán giả Việt Nam.';
+}
 
-  const prompt = `Bạn là biên kịch YouTube Shorts triệu view thị trường Việt Nam (phong cách kể chuyện 20-35 giây như Hùng Tích Cực / Daily Dose of Internet phiên bản Việt).
+async function extractKeyframesFromFile(filePath, durationSecHint = 0, numFrames = 6) {
+  if (!filePath || !fs.existsSync(filePath)) return { durationSec: durationSecHint || 25, frames: [] };
+  const durationSec = durationSecHint > 0 ? durationSecHint : await probeVideoDurationSec(filePath);
+  const tempFramesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sh_frames_'));
+  const frames = [];
+
+  try {
+    for (let i = 0; i < numFrames; i++) {
+      const ts = Math.max(0.2, ((i + 0.5) / numFrames) * Math.max(1, durationSec - 0.4));
+      const outFrame = path.join(tempFramesDir, `frame_${i}.jpg`);
+      await execFileAsync(
+        ffmpegExe,
+        [
+          '-y',
+          '-ss', ts.toFixed(2),
+          '-i', filePath,
+          '-frames:v', '1',
+          '-vf', 'scale=640:-2',
+          '-q:v', '4',
+          outFrame
+        ],
+        { timeout: 15000 }
+      ).catch(() => {});
+
+      if (fs.existsSync(outFrame) && fs.statSync(outFrame).size > 500) {
+        frames.push(fs.readFileSync(outFrame).toString('base64'));
+      }
+    }
+    return { durationSec, frames };
+  } finally {
+    try {
+      fs.rmSync(tempFramesDir, { recursive: true, force: true });
+    } catch {}
+  }
+}
+
+async function extractKeyframesFromUrl(videoUrl, durationSecHint = 0, numFrames = 6) {
+  if (!videoUrl) return { durationSec: durationSecHint || 25, frames: [] };
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sh_dl_'));
+  const tempMp4 = path.join(tempDir, 'clip.mp4');
+
+  try {
+    const res = await axios.get(videoUrl, {
+      responseType: 'arraybuffer',
+      timeout: 15000,
+      maxContentLength: 35 * 1024 * 1024,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
+      }
+    });
+    fs.writeFileSync(tempMp4, Buffer.from(res.data));
+    return await extractKeyframesFromFile(tempMp4, durationSecHint, numFrames);
+  } catch (err) {
+    console.warn('Could not download video for frame analysis:', err.message);
+    return { durationSec: durationSecHint || 25, frames: [] };
+  } finally {
+    try {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    } catch {}
+  }
+}
+
+async function callGeminiScriptModels({ apiKey, parts, temperature = 0.72, timeoutMs = 30000 }) {
+  let lastErr = null;
+  for (const model of GEMINI_SCRIPT_MODELS) {
+    try {
+      const res = await axios.post(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+        {
+          contents: [{ parts }],
+          generationConfig: {
+            temperature,
+            responseMimeType: 'application/json'
+          }
+        },
+        { timeout: timeoutMs }
+      );
+      const text = res.data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      const parsed = parseJsonSafe(text);
+      if (parsed && parsed.fullScript) {
+        parsed.subtitleCues = resolveSubtitleCues(parsed.fullScript, parsed.subtitleCues);
+        return { model, script: parsed };
+      }
+    } catch (err) {
+      lastErr = err;
+      console.warn(`Shorts script Gemini (${model}) failed:`, err.response?.data?.error?.message || err.message);
+    }
+  }
+  throw new Error(lastErr?.response?.data?.error?.message || lastErr?.message || 'Gemini API hiện đang bận, thử lại sau vài giây.');
+}
+
+function buildViralStorytellingPrompt({
+  title = '',
+  sourceLabel = 'Clip gốc',
+  durationSec = 25,
+  description = '',
+  commentsText = '',
+  frameCount = 0,
+  tone = 'positive_story'
+}) {
+  const effectiveDuration = Number(durationSec) || 25;
+  const toneGuide = getToneGuide(tone);
+  const targetWords = Math.max(45, Math.min(88, Math.round(effectiveDuration * 2.7)));
+
+  return `Bạn là biên kịch YouTube Shorts triệu view thị trường Việt Nam chuyên phong cách kể chuyện cuốn hút như **Hùng Tích Cực / Ngó Quanh Thế Giới**.
 
 Thông tin clip nguồn:
-- Tiêu đề gốc: "${title}"
-- Nguồn: ${source === 'reddit' ? `Reddit r/${subreddit}` : 'YouTube Shorts'}
-- Thời lượng gốc: ${durationSec || 25} giây
-- Mô tả thêm: ${description || '(Không có)'}
-- Top bình luận cộng đồng giải thích bối cảnh:
-${commentsText}
+${title ? `- Tiêu đề/từ khóa gốc: "${title}"` : ''}
+- Nguồn: ${sourceLabel}
+- Thời lượng gốc: ${effectiveDuration} giây
+${description ? `- Ghi chú/mô tả: ${description}` : ''}
+${commentsText ? `- Top bình luận cộng đồng giải thích bối cảnh:\n${commentsText}` : ''}
+${frameCount > 0 ? `- ĐÍNH KÈM ${frameCount} KHUNG HÌNH TRÍCH XUẤT TỪ ĐẦU ĐẾN CUỐI VIDEO.` : ''}
 
-Yêu cầu:
+MẪU CHUẨN GIỌNG VĂN CẦN ĐẠT (Học đúng nhịp và cái hồn, KHÔNG copy chữ):
+"Tại sao giữa thời đại máy móc, họ vẫn làm việc này bằng tay? Trong khi in ấn công nghiệp rẻ và nhanh hơn rất nhiều, những nghệ nhân này vẫn tỉ mỉ vẽ từng đường nét siêu nhỏ lên gốm sứ. Đây không chỉ là sản phẩm, đây là nghệ thuật thực thụ. Bạn có sẵn sàng trả tiền gấp nhiều lần để mua đồ vẽ tay không?"
+
+CÔNG THỨC 4 NHỊP BẮT BUỘC (KHÔNG ĐƯỢC VIẾT THÔ):
+1. **Nhịp 1 — Hook nghịch lý / câu hỏi đánh trúng tò mò (3s đầu):** ĐẶT CÂU HỎI GỢI NGHỊCH LÝ hoặc NÊU ĐIỀU BẤT NGỜ ĐẰNG SAU CẢNH QUAY (VD: "Tại sao...", "Ít ai ngờ...", "Nhìn thoáng qua tưởng kỹ xảo, nhưng...").
+   - CẤM tả thô kiểu đọc lại hình ảnh ("Ông A mở sách, tay ông múa, rồi ông đóng sách").
+   - CẤM mở bài sáo rỗng ("Khoan lướt qua...", "Trong đoạn clip đang gây sốt...").
+2. **Nhịp 2 — Đối lập & Chiều sâu cảm xúc (Thân bài):** So sánh sự tương phản ("Trong khi...", "Người ta thường nghĩ..., ít ai thấy...") để làm nổi bật tâm huyết, tay nghề, sự tử tế, sự kỳ công hoặc nguyên lý thú vị bên trong hình ảnh.
+3. **Nhịp 3 — Câu chốt đắt giá (Punchline):** 1 câu ngắn, chắc nhịp, giàu cảm xúc hoặc triết lý nhẹ ("Đây không chỉ là..., đây là...", "Đỉnh cao nằm ở chính khoảnh khắc này.").
+4. **Nhịp 4 — Câu hỏi mở tự nhiên (CTA):** Hỏi quan điểm người xem bằng văn nói đời thường để kéo bình luận.
+
+QUY TẮC CÂU CHỮ & PHỤ ĐỀ:
 - Phong cách: ${toneGuide}
-- Độ dài lời thuyết minh tiếng Việt: khoảng ${targetWords} chữ (khớp thời lượng ~${durationSec || 25} giây đọc tự nhiên).
-- Cấu trúc 3 phần:
-  1. Hook 3 giây đầu gây tò mò ngay lập tức (KHÔNG chào hỏi rườm rà).
-  2. Diễn biến ngắn gọn, dễ hiểu, bám sát bối cảnh thật.
-  3. Câu chốt ấm áp / bất ngờ hoặc gợi mở để người xem bình luận.
-- Cắt lời thuyết minh thành mảng các dòng phụ đề ngắn (mỗi dòng 4–7 từ) để đốt ngay chính giữa màn hình Shorts 9:16.
+- ${frameCount > 0 ? `QUAN SÁT KỸ toàn bộ ${frameCount} khung hình theo thứ tự thời gian + bình luận để hiểu ĐÚNG bối cảnh thật, tuyệt đối không bịa chi tiết trái ngược hình ảnh.` : 'Bám sát bối cảnh thật từ tiêu đề và bình luận.'}
+- Văn nói tiếng Việt mượt mà, tự nhiên, giàu cảm xúc như đang tâm sự/kể chuyện cho bạn bè nghe (~${targetWords} từ, đọc khít ~${effectiveDuration} giây).
+- Trong "subtitleCues": Cắt chính xác 100% từng từ của "fullScript" thành các cụm ngắn có nghĩa (mỗi cụm 3–6 từ, TUYỆT ĐỐI KHÔNG cắt đứt đôi từ ghép như "bốc / lửa" hay "múa / tay"). Ghép các dòng subtitleCues lại phải khớp y hệt fullScript.
 
 Trả về DUY NHẤT JSON chuẩn (không bọc markdown ngoài JSON):
 {
@@ -507,74 +627,69 @@ Trả về DUY NHẤT JSON chuẩn (không bọc markdown ngoài JSON):
     "Tiêu đề gợi tranh luận nhẹ 2",
     "Tiêu đề ngắn gọn punchy 3"
   ],
-  "contextSummary": "Tóm tắt nhanh 1-2 câu tiếng Việt chuyện gì thực sự xảy ra trong clip",
-  "hook3s": "Câu mở đầu 3 giây đầu tiên",
-  "fullScript": "Toàn bộ đoạn lời thuyết minh tiếng Việt liền mạch để đọc thu âm",
+  "contextSummary": "Tóm tắt chính xác 1-2 câu tiếng Việt chuyện gì thực sự xảy ra trong video",
+  "hook3s": "Câu mở đầu 3 giây đầu tiên đúng nhịp hook nghịch lý/tò mò",
+  "fullScript": "Toàn bộ đoạn lời thuyết minh tiếng Việt liền mạch 4 nhịp để đọc thu âm",
   "subtitleCues": [
-    "dòng phụ đề ngắn 1 (4-7 từ)",
-    "dòng phụ đề ngắn 2"
+    "cụm phụ đề trọn nghĩa 1",
+    "cụm phụ đề trọn nghĩa 2"
   ],
   "commentQuestion": "1 câu hỏi ghim bình luận để kéo tương tác",
-  "bgmMood": "Gợi ý vibe nhạc nền (VD: Piano nhẹ ấm áp / Nhạc nhịp tò mò)"
+  "bgmMood": "Gợi ý vibe nhạc nền (VD: Acoustic ấm áp / Piano nhẹ sâu lắng)"
 }`;
+}
 
-  if (apiKey) {
-    const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3.5-flash-lite'];
-    for (const model of models) {
-      try {
-        const res = await axios.post(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-          {
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.75,
-              responseMimeType: 'application/json'
-            }
-          },
-          { timeout: 22000 }
-        );
-        const text = res.data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        const parsed = parseJsonSafe(text);
-        if (parsed && parsed.fullScript) {
-          // Always slice subtitles VERBATIM from fullScript so on-screen text matches spoken words 100%
-          parsed.subtitleCues = splitVerbatimToSubtitleCues(parsed.fullScript, 6);
-          return {
-            success: true,
-            model,
-            topComments,
-            script: parsed
-          };
-        }
-      } catch (err) {
-        console.warn(`Shorts script Gemini (${model}) failed:`, err.response?.data?.error?.message || err.message);
-      }
-    }
+export async function generateShortsCommentaryScript({
+  title,
+  source = 'reddit',
+  subreddit = '',
+  durationSec = 25,
+  postId = '',
+  description = '',
+  tone = 'positive_story', // 'positive_story' | 'curious_fact' | 'funny_twist'
+  videoUrl = ''
+}) {
+  const settings = db.getSettings();
+  const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('Chưa cấu hình Gemini API Key trong Cài đặt để AI viết kịch bản.');
   }
 
-  // Graceful fallback if no Gemini key or quota exceeded
+  const [topComments, visionData] = await Promise.all([
+    source === 'reddit' && postId ? fetchRedditTopComments(postId, 6) : Promise.resolve([]),
+    videoUrl ? extractKeyframesFromUrl(videoUrl, durationSec || 0, 6) : Promise.resolve({ durationSec: durationSec || 25, frames: [] })
+  ]);
+
+  const effectiveDuration = Number(durationSec) || visionData.durationSec || 25;
+  const frameBase64List = visionData.frames || [];
+  const commentsText = topComments.length > 0
+    ? topComments.map((c, i) => `${i + 1}. (${c.score} ups): ${c.body}`).join('\n')
+    : '(Không có bình luận đính kèm)';
+
+  const prompt = buildViralStorytellingPrompt({
+    title,
+    sourceLabel: source === 'reddit' ? `Reddit r/${subreddit}` : 'YouTube Shorts',
+    durationSec: effectiveDuration,
+    description,
+    commentsText,
+    frameCount: frameBase64List.length,
+    tone
+  });
+
+  const parts = [
+    { text: prompt },
+    ...frameBase64List.map((b64) => ({
+      inline_data: { mime_type: 'image/jpeg', data: b64 }
+    }))
+  ];
+
+  const { model, script } = await callGeminiScriptModels({ apiKey, parts, temperature: 0.78, timeoutMs: 32000 });
   return {
     success: true,
-    model: 'template-fallback',
+    model,
+    framesAnalyzed: frameBase64List.length,
     topComments,
-    script: {
-      titles: [
-        `Điều bất ngờ phía sau: ${title}`,
-        `Ít ai để ý chi tiết này cho đến giây cuối`,
-        `Xem xong mới thấy góc nhìn này quá thú vị`
-      ],
-      contextSummary: `Clip gốc từ ${source === 'reddit' ? `r/${subreddit}` : 'YouTube'}: "${title}".`,
-      hook3s: 'Khoan lướt qua, bạn sẽ bất ngờ khi thấy khoảnh khắc này.',
-      fullScript: `Khoan lướt qua, bạn sẽ bất ngờ khi thấy khoảnh khắc này. Trong đoạn clip dài ${durationSec || 25} giây đang gây sốt cộng đồng mạng: ${title}. Điều khiến hàng nghìn người phải xem đi xem lại nằm ở chi tiết cuối cùng. Nếu là bạn trong tình huống này, bạn sẽ phản ứng thế nào?`,
-      subtitleCues: [
-        'Khoan lướt qua nhé',
-        'bạn sẽ bất ngờ khi thấy cảnh này',
-        'Đoạn clip đang gây sốt mạng xã hội',
-        'Điều đáng chú ý nằm ở giây cuối',
-        'Nếu là bạn, bạn sẽ làm gì?'
-      ],
-      commentQuestion: 'Nếu gặp tình huống này ngoài đời, bạn sẽ xử lý ra sao?',
-      bgmMood: 'Nhạc nền nhẹ, tiết tấu gọn gàng'
-    }
+    script
   };
 }
 
@@ -703,125 +818,36 @@ export async function analyzeUploadedVideoAndGenerateScript({
     throw new Error('Chưa cấu hình Gemini API Key trong Cài đặt để AI xem video.');
   }
 
-  const durationSec = await probeVideoDurationSec(filePath);
-  const tempFramesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sh_frames_'));
-  const numFrames = 6;
-  const frameBase64List = [];
-
-  try {
-    // Extract 6 evenly spaced keyframes across the video
-    for (let i = 0; i < numFrames; i++) {
-      const ts = Math.max(0.2, ((i + 0.5) / numFrames) * Math.max(1, durationSec - 0.4));
-      const outFrame = path.join(tempFramesDir, `frame_${i}.jpg`);
-      await execFileAsync(
-        ffmpegExe,
-        [
-          '-y',
-          '-ss', ts.toFixed(2),
-          '-i', filePath,
-          '-frames:v', '1',
-          '-vf', 'scale=640:-2',
-          '-q:v', '4',
-          outFrame
-        ],
-        { timeout: 15000 }
-      ).catch(() => {});
-
-      if (fs.existsSync(outFrame) && fs.statSync(outFrame).size > 500) {
-        frameBase64List.push(fs.readFileSync(outFrame).toString('base64'));
-      }
-    }
-
-    if (frameBase64List.length === 0) {
-      throw new Error('Không thể trích xuất khung hình từ file video này. Hãy kiểm tra định dạng MP4/MOV.');
-    }
-
-    const toneGuide = {
-      positive_story: 'Giọng kể tích cực, ấm áp, lành mạnh, không nói tục, kết thúc truyền năng lượng tích cực như kênh Hùng Tích Cực.',
-      curious_fact: 'Giọng kể tò mò, sắc bén, giải thích góc nhìn lạ/kiến thức thú vị khiến người xem muốn xem tới giây cuối.',
-      funny_twist: 'Giọng kể duyên dáng, hài hước đời thường, dẫn dắt tới cú twist bất ngờ để kích thích người xem bình luận.'
-    }[tone] || 'Giọng kể tích cực, tự nhiên, cuốn hút khán giả Việt Nam.';
-
-    const targetWords = Math.max(45, Math.min(95, Math.round(durationSec * 2.6)));
-
-    const prompt = `Bạn là biên kịch YouTube Shorts triệu view thị trường Việt Nam (phong cách thuyết minh 20-35 giây như Hùng Tích Cực / Daily Dose of Internet phiên bản Việt).
-
-Tôi gửi kèm ${frameBase64List.length} khung hình trích xuất theo đúng trình tự thời gian từ đầu đến cuối của một đoạn video dài ${durationSec} giây.
-${title ? `- Tiêu đề/từ khóa gợi ý: "${title}"` : ''}
-${userNote ? `- Ghi chú thêm từ người làm kênh: "${userNote}"` : ''}
-
-Hãy QUAN SÁT KỸ toàn bộ ${frameBase64List.length} khung hình theo thứ tự từ cảnh đầu tới cảnh cuối, hiểu chính xác diễn biến trong video rồi viết kịch bản thuyết minh tiếng Việt:
-- Phong cách: ${toneGuide}
-- Độ dài lời thuyết minh: khoảng ${targetWords} chữ (khớp tự nhiên khi đọc trong ~${durationSec} giây).
-- KHÔNG bịa chi tiết trái ngược với hình ảnh. Nếu có chữ nước ngoài trên màn hình, hãy hiểu ngữ cảnh để kể tự nhiên bằng tiếng Việt.
-- Cấu trúc: Hook 3 giây đầu gây tò mò ngay lập tức → Diễn biến khớp từng cảnh → Câu chốt ấm áp / bất ngờ gợi bình luận.
-- Cắt lời thuyết minh thành mảng các dòng phụ đề ngắn (4–7 từ/dòng) để đặt ngay giữa màn hình Shorts.
-
-Trả về DUY NHẤT JSON chuẩn (không bọc markdown ngoài JSON):
-{
-  "titles": [
-    "Tiêu đề tò mò tự nhiên 1",
-    "Tiêu đề gợi bình luận 2",
-    "Tiêu đề ngắn gọn punchy 3"
-  ],
-  "contextSummary": "Tóm tắt 1-2 câu tiếng Việt những gì diễn ra trong các khung hình",
-  "hook3s": "Câu mở đầu 3 giây đầu tiên",
-  "fullScript": "Toàn bộ đoạn lời thuyết minh tiếng Việt liền mạch để đọc thu âm",
-  "subtitleCues": [
-    "dòng phụ đề ngắn 1",
-    "dòng phụ đề ngắn 2"
-  ],
-  "commentQuestion": "1 câu hỏi ghim bình luận kéo tương tác",
-  "bgmMood": "Gợi ý vibe nhạc nền"
-}`;
-
-    const parts = [
-      { text: prompt },
-      ...frameBase64List.map((b64) => ({
-        inline_data: {
-          mime_type: 'image/jpeg',
-          data: b64
-        }
-      }))
-    ];
-
-    const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3.5-flash-lite'];
-    let lastErr = null;
-    for (const model of models) {
-      try {
-        const res = await axios.post(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-          {
-            contents: [{ parts }],
-            generationConfig: {
-              temperature: 0.7,
-              responseMimeType: 'application/json'
-            }
-          },
-          { timeout: 35000 }
-        );
-        const text = res.data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        const parsed = parseJsonSafe(text);
-        if (parsed && parsed.fullScript) {
-          parsed.subtitleCues = splitVerbatimToSubtitleCues(parsed.fullScript, 6);
-          return {
-            success: true,
-            model,
-            durationSec,
-            framesAnalyzed: frameBase64List.length,
-            script: parsed
-          };
-        }
-      } catch (err) {
-        lastErr = err;
-        console.warn(`Video Vision Gemini (${model}) failed:`, err.response?.data?.error?.message || err.message);
-      }
-    }
-
-    throw new Error(lastErr?.response?.data?.error?.message || lastErr?.message || 'Gemini Vision đang bận, thử lại sau vài giây.');
-  } finally {
-    try {
-      fs.rmSync(tempFramesDir, { recursive: true, force: true });
-    } catch {}
+  const { durationSec, frames: frameBase64List } = await extractKeyframesFromFile(filePath, 0, 6);
+  if (frameBase64List.length === 0) {
+    throw new Error('Không thể trích xuất khung hình từ file video này. Hãy kiểm tra định dạng MP4/MOV.');
   }
+
+  const prompt = buildViralStorytellingPrompt({
+    title,
+    sourceLabel: 'File video MP4/MOV tải lên trực tiếp',
+    durationSec,
+    description: userNote,
+    frameCount: frameBase64List.length,
+    tone
+  });
+
+  const parts = [
+    { text: prompt },
+    ...frameBase64List.map((b64) => ({
+      inline_data: {
+        mime_type: 'image/jpeg',
+        data: b64
+      }
+    }))
+  ];
+
+  const { model, script } = await callGeminiScriptModels({ apiKey, parts, temperature: 0.78, timeoutMs: 35000 });
+  return {
+    success: true,
+    model,
+    durationSec,
+    framesAnalyzed: frameBase64List.length,
+    script
+  };
 }
