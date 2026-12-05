@@ -144,6 +144,21 @@ export const PLATFORM_REGISTRY = {
           description: 'Dựng video Shorts 1080x1920 phong cách Hùng Tích Cực tích hợp sẵn Radar Săn Clip Shorts, giọng VieNeu 48kHz / ghi âm thật và phụ đề giữa màn hình.'
         },
         {
+          id: 'youtube-long-film-studio',
+          label: 'Xưởng Phim Dài (Onis)',
+          icon: 'Video',
+          badge: 'Sắp có',
+          status: 'soon',
+          platform: 'youtube',
+          description: 'Xưởng sản xuất phim hoạt hình kể chuyện dài 8–10 phút (16:9 @ 60fps) phong cách Người que 2-khớp IK tấu hài kết hợp ảnh nền bối cảnh AI và giọng VieNeu đa vai — chi phí 0đ AI Video.',
+          features: [
+            'Dàn nhân vật Người que 2-khớp IK (khuỷu tay/đầu gối gập mượt): Onis (tóc rối + 2 sừng đỏ + hoodie), bạn đồng hành, NPC & Zombie',
+            'Tự động nhép miệng khớp sóng âm VieNeu-TTS theo từng khung hình 60fps, tự chớp mắt & đổi biểu cảm tấu hài',
+            'Ghép bối cảnh nền 16:9 (ảnh AI tĩnh / parallax 2.5D), đạo cụ (điện thoại, gậy, chảo, đèn pin) & hiệu ứng chạy/khói bụi',
+            'Đạo diễn tự động từ kịch bản JSON 15–25 phân cảnh -> xuất thẳng MP4 1080p 60fps sẵn sàng đăng kênh Onis Bankai'
+          ]
+        },
+        {
           id: 'youtube-notes',
           label: 'Sổ Tay Ghi Chú',
           icon: 'StickyNote',
