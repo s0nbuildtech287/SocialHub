@@ -24,7 +24,8 @@ import {
   BarChart3,
   StickyNote,
   Radar,
-  Clapperboard
+  Clapperboard,
+  Gamepad2
 } from 'lucide-react';
 import { PLATFORM_REGISTRY } from '../../config/platformRegistry';
 import ChannelSwitcher from './ChannelSwitcher';
@@ -51,7 +52,8 @@ const ICON_MAP = {
   BarChart3,
   StickyNote,
   Radar,
-  Clapperboard
+  Clapperboard,
+  Gamepad2
 };
 
 export default function Sidebar({ 

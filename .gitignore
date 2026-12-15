@@ -41,6 +41,13 @@ yarn-debug.log*
 __pycache__/
 *.pyc
 
+# Channel media & staging workspaces (keep playbooks/docs only)
+ngoquanhthegioi/
+onisbankai/
+ideatoday/*.mp4
+ideatoday/*.jpg
+ideatoday/temp_sync*/
+
 # OS & Editor files
 .DS_Store
 Thumbs.db

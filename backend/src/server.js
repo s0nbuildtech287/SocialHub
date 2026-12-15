@@ -16,6 +16,7 @@ import { NEWS_SOURCES, fetchNewsFeed, scrapeArticleFromUrl, rewriteNewsToSocialP
 import { scrapePagePosts } from './services/facebookSpyService.js';
 import { renderComicToShortsVideo } from './services/videoGeneratorService.js';
 import { renderReupShortsVideo, VIENEU_PRESET_VOICES, previewVieneuVoice } from './services/reupVideoService.js';
+import { generateGameShortsPackage, renderGameShortsStudio } from './services/gameShortsService.js';
 import { getYoutubeAuthUrl, handleYoutubeCallback, uploadYoutubeShorts, getYoutubeChannelData } from './services/youtubeService.js';
 import {
   REDDIT_CATEGORIES,
@@ -929,6 +930,74 @@ app.post(
       }
       if (uploadedRefAudioPath && fs.existsSync(uploadedRefAudioPath)) {
         try { fs.unlinkSync(uploadedRefAudioPath); } catch {}
+      }
+      if (uploadedBgmPath && fs.existsSync(uploadedBgmPath)) {
+        try { fs.unlinkSync(uploadedBgmPath); } catch {}
+      }
+    }
+  }
+);
+
+// 5c. Xưởng Game Shorts (ONIS BANKAI): Sinh Hook Card + Kịch bản + Metadata chuẩn game
+app.post('/api/youtube/game-script', async (req, res) => {
+  try {
+    const result = await generateGameShortsPackage(req.body || {});
+    res.json(result);
+  } catch (err) {
+    console.error('Lỗi tạo kịch bản Game Shorts:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 5d. Xưởng Game Shorts (ONIS BANKAI): Render Video + Hook Card 1s + Thumbnail 1080x1920 + Archive .md
+app.post(
+  '/api/youtube/render-game-shorts',
+  upload.fields([
+    { name: 'video', maxCount: 1 },
+    { name: 'audio', maxCount: 1 },
+    { name: 'bgm', maxCount: 1 }
+  ]),
+  async (req, res) => {
+    let uploadedVideoPath = req.files?.video?.[0]?.path || null;
+    let uploadedAudioPath = req.files?.audio?.[0]?.path || null;
+    let uploadedBgmPath = req.files?.bgm?.[0]?.path || null;
+
+    try {
+      const b = req.body || {};
+      const result = await renderGameShortsStudio({
+        videoPath: uploadedVideoPath,
+        videoUrl: b.videoUrl,
+        scriptText: b.scriptText,
+        audioPath: uploadedAudioPath,
+        ttsVoice: b.ttsVoice,
+        ttsSpeed: b.ttsSpeed,
+        bgmPreset: b.bgmPreset,
+        bgmPath: uploadedBgmPath,
+        bgmVolume: b.bgmVolume !== undefined ? Number(b.bgmVolume) : undefined,
+        originalAudioVol: b.originalAudioVol !== undefined ? Number(b.originalAudioVol) : undefined,
+        subtitleStyle: b.subtitleStyle,
+        brandWatermark: b.brandWatermark,
+        gameName: b.gameName,
+        brandName: b.brandName,
+        hookLine1: b.hookLine1,
+        hookLine2Red: b.hookLine2Red,
+        hookLine3: b.hookLine3,
+        hookDurationSec: b.hookDurationSec !== undefined ? Number(b.hookDurationSec) : 1.0,
+        thumbTimeSec: b.thumbTimeSec !== undefined && b.thumbTimeSec !== '' ? Number(b.thumbTimeSec) : null,
+        ytTitle: b.ytTitle,
+        ytDescription: b.ytDescription,
+        ytTags: b.ytTags
+      });
+      res.json(result);
+    } catch (err) {
+      console.error('Lỗi render Game Shorts Studio:', err.message);
+      res.status(500).json({ error: err.message });
+    } finally {
+      if (uploadedVideoPath && fs.existsSync(uploadedVideoPath)) {
+        try { fs.unlinkSync(uploadedVideoPath); } catch {}
+      }
+      if (uploadedAudioPath && fs.existsSync(uploadedAudioPath)) {
+        try { fs.unlinkSync(uploadedAudioPath); } catch {}
       }
       if (uploadedBgmPath && fs.existsSync(uploadedBgmPath)) {
         try { fs.unlinkSync(uploadedBgmPath); } catch {}

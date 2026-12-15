@@ -144,6 +144,15 @@ export const PLATFORM_REGISTRY = {
           description: 'Dựng video Shorts 1080x1920 phong cách Hùng Tích Cực tích hợp sẵn Radar Săn Clip Shorts, giọng VieNeu 48kHz / ghi âm thật và phụ đề giữa màn hình.'
         },
         {
+          id: 'youtube-game-studio',
+          label: 'Xưởng Game Shorts',
+          icon: 'Gamepad2',
+          badge: 'ONIS',
+          status: 'active',
+          platform: 'youtube',
+          description: 'Săn clip game 1 cảnh, tự sinh thoại & nhắc tên game, gắn Hook Card ONIS BANKAI phía dưới và xuất Thumbnail 1080x1920 + file MD.'
+        },
+        {
           id: 'youtube-long-film-studio',
           label: 'Xưởng Phim Dài (Onis)',
           icon: 'Video',

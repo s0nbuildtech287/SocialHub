@@ -55,6 +55,13 @@ export const REDDIT_CATEGORIES = [
     emoji: '🐶',
     subreddits: ['aww', 'AnimalsBeingDerps'],
     desc: 'Chó mèo hài hước, đáng yêu, viral mọi lứa tuổi'
+  },
+  {
+    id: 'gaming',
+    label: 'Game Viral & Vật lý',
+    emoji: '🎮',
+    subreddits: ['GamePhysics', 'Teardown', 'BeamNG', 'Minecraft', 'hitboxporn'],
+    desc: 'Lỗi vật lý hài hước, phá hủy thành phố, pha xử lý đỉnh cao cho Onis Bankai'
   }
 ];
 
