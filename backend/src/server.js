@@ -914,7 +914,13 @@ app.post(
         originalAudioVolume,
         bgmPreset,
         customBgmPath: uploadedBgmPath,
-        bgmVolume
+        bgmVolume,
+        editorialCards: req.body?.editorialCards,
+        editorialLocation: req.body?.editorialLocation,
+        editorialFactQuote: req.body?.editorialFactQuote,
+        editorialHookLine1: req.body?.editorialHookLine1,
+        editorialHookHighlight: req.body?.editorialHookHighlight,
+        editorialHookLine3: req.body?.editorialHookLine3
       });
 
       res.json(result);
@@ -982,6 +988,7 @@ app.post(
         hookLine1: b.hookLine1,
         hookLine2Red: b.hookLine2Red,
         hookLine3: b.hookLine3,
+        hudTitle: b.hudTitle,
         hookDurationSec: b.hookDurationSec !== undefined ? Number(b.hookDurationSec) : 1.0,
         thumbTimeSec: b.thumbTimeSec !== undefined && b.thumbTimeSec !== '' ? Number(b.thumbTimeSec) : null,
         ytTitle: b.ytTitle,

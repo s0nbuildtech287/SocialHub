@@ -78,12 +78,15 @@ export async function generateGameShortsPackage({
     ].join('\n');
   }
 
-  const hookLine1 = `Khi nhân vật trong ${cleanGame}`;
+  const hookLine1 = 'Game gì mà';
   const hookLine2Red = cleanTitle.length <= 24 ? cleanTitle.toUpperCase() : 'GẶP PHA KHÓ ĐỠ';
-  const hookLine3 = 'ngay trên màn hình?';
+  const hookLine3 = 'ngay trên màn hình?!';
+  const hudTitle = cleanTitle && cleanTitle !== `${cleanGame} gameplay moment`
+    ? cleanTitle
+    : `Khoảnh khắc vật lý khó đỡ trong ${cleanGame}`;
 
   if (!ytTitle) {
-    ytTitle = `Khi nhân vật trong ${cleanGame} gặp pha khó đỡ nhất game! 🤣🎮 #Shorts`;
+    ytTitle = `Game gì mà ${hookLine2Red.toLowerCase()} ngay trên màn hình?! 🤣🎮 (${cleanGame}) #Shorts`;
   }
   if (!ytDescription) {
     ytDescription = `${fullScript.split('\n')[0]}\n\n👉 Bạn đã từng gặp tình huống nào hài hơn trong ${cleanGame} chưa? Bình luận bên dưới nhé!\n🔔 Đăng ký @OnisBankai để xem thêm nhiều pha tấu hài & game vật lý cực cuốn.\n\n#OnisBankai #Shorts #${cleanGame.replace(/\s+/g, '')} #GamingShorts #GameHaiHuoc`;
@@ -95,6 +98,7 @@ export async function generateGameShortsPackage({
     hookLine1,
     hookLine2Red,
     hookLine3,
+    hudTitle,
     fullScript,
     ytTitle,
     ytDescription,
@@ -112,9 +116,10 @@ export async function renderGameShortsStudio(opts = {}) {
   const {
     gameName = 'GTA',
     brandName = 'ONIS BANKAI',
-    hookLine1 = `Khi nhân vật trong ${gameName}`,
+    hookLine1 = 'Game gì mà',
     hookLine2Red = 'GẶP PHA KHÓ ĐỠ',
-    hookLine3 = 'ngay trên màn hình?',
+    hookLine3 = 'ngay trên màn hình?!',
+    hudTitle = '',
     hookDurationSec = 1.0,
     thumbTimeSec = null,
     ytTitle = '',
@@ -123,10 +128,27 @@ export async function renderGameShortsStudio(opts = {}) {
     ...reupOpts
   } = opts;
 
-  // Step 1: Render base video via existing Reup engine
+  // Step 1: Render base video via existing Reup engine (map friendly Studio opts -> Reup opts)
+  const rawVoice = reupOpts.ttsVoice || reupOpts.voiceName || 'Hải Đăng';
+  const mappedVoiceName = String(rawVoice).includes(':') || String(rawVoice).includes('Neural')
+    ? rawVoice
+    : `vieneu:${rawVoice}`;
+  const speedDeltaPct = reupOpts.ttsSpeed !== undefined ? Math.round((Number(reupOpts.ttsSpeed) - 1) * 100) : 5;
+  const mappedVoiceRate = reupOpts.voiceRate || `${speedDeltaPct >= 0 ? '+' : ''}${speedDeltaPct}%`;
+
   const baseRes = await renderReupShortsVideo({
     ...reupOpts,
-    brandWatermark: reupOpts.brandWatermark ?? '@OnisBankai'
+    fullScript: reupOpts.fullScript || reupOpts.scriptText || '',
+    voiceMode: reupOpts.audioPath || reupOpts.recordedAudioPath ? 'recorded_audio' : (reupOpts.voiceMode || 'ai_voice'),
+    voiceName: mappedVoiceName,
+    voiceRate: mappedVoiceRate,
+    recordedAudioPath: reupOpts.recordedAudioPath || reupOpts.audioPath || null,
+    customBgmPath: reupOpts.customBgmPath || reupOpts.bgmPath || null,
+    originalAudioVolume: reupOpts.originalAudioVolume ?? reupOpts.originalAudioVol ?? 0.25,
+    subtitlePosition: reupOpts.subtitlePosition || 'bottom',
+    videoSpeed: reupOpts.videoSpeed || 1.0,
+    brandWatermark: reupOpts.brandWatermark ?? '@OnisBankai',
+    editorialCards: false
   });
 
   const baseVideoPath = path.join(uploadsDir, baseRes.filename);
@@ -145,6 +167,8 @@ export async function renderGameShortsStudio(opts = {}) {
       thumbPath: finalThumbPath,
       ffmpegPath,
       brandName,
+      gameName,
+      hudTitle: hudTitle || `Khoảnh khắc cực cuốn trong ${gameName}`,
       avatarPath: fs.existsSync(defaultAvatarPath) ? defaultAvatarPath : '',
       hookLine1,
       hookLine2Red,

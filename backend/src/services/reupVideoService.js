@@ -10,7 +10,9 @@ const ffmpegPath = fs.existsSync(ffmpegBinary) ? ffmpegBinary : 'ffmpeg';
 const uploadsDir = path.join(__dirname, '../../uploads');
 const previewsDir = path.join(uploadsDir, 'voice_previews');
 const pythonScript = path.join(__dirname, 'reup_engine.py');
+const editorialHelperScript = path.join(__dirname, 'reup_editorial_helper.py');
 const vieneuHelperScript = path.join(__dirname, 'vieneu_helper.py');
+const nqAvatarPath = path.join(__dirname, '../../../ngoquanhthegioi/logo/avatar_ngo_quanh_the_gioi.png');
 
 if (!fs.existsSync(previewsDir)) {
   fs.mkdirSync(previewsDir, { recursive: true });
@@ -119,7 +121,13 @@ export function renderReupShortsVideo(options = {}) {
       originalAudioVolume = 0,
       bgmPreset = 'upbeat_shorts',
       customBgmPath = null,
-      bgmVolume = 0.22
+      bgmVolume = 0.22,
+      editorialCards = true,
+      editorialLocation = 'KHÁM PHÁ THẾ GIỚI',
+      editorialFactQuote = '',
+      editorialHookLine1 = 'Sự thật thú vị:',
+      editorialHookHighlight = 'CHUYỆN LẠ QUANH TA',
+      editorialHookLine3 = 'khiến ai xem cũng bất ngờ!'
     } = options;
 
     if (!videoPath && !videoUrl) {
@@ -189,6 +197,65 @@ export function renderReupShortsVideo(options = {}) {
 
       const thumbName = outputName.replace(/\.[^/.]+$/, '_thumb.jpg');
       const thumbPath = path.join(uploadsDir, thumbName);
+      const useEditorial = editorialCards !== false && editorialCards !== 'false';
+
+      if (useEditorial && fs.existsSync(editorialHelperScript)) {
+        const tmpEdOut = outputPath.replace(/\.mp4$/, '_ed.mp4');
+        const firstSentence = String(fullScript || '').split(/\n|\.|!/)[0].trim();
+        const edCfgPath = path.join(uploadsDir, `ed_cfg_${Date.now()}.json`);
+        fs.writeFileSync(
+          edCfgPath,
+          JSON.stringify({
+            videoPath: outputPath,
+            outputPath: tmpEdOut,
+            thumbPath,
+            ffmpegPath,
+            avatarPath: fs.existsSync(nqAvatarPath) ? nqAvatarPath : '',
+            brandTitle: 'NGÓ QUANH THẾ GIỚI',
+            handleText: brandWatermark || '@NgoQuanhTheGioi',
+            locationLabel: editorialLocation,
+            factQuote: editorialFactQuote || firstSentence || 'Những khoảnh khắc kỳ thú quanh thế giới',
+            hookLine1: editorialHookLine1,
+            hookHighlight: editorialHookHighlight,
+            hookLine3: editorialHookLine3
+          }),
+          'utf8'
+        );
+
+        const edProc = spawn('python', [editorialHelperScript, '--config', edCfgPath], {
+          windowsHide: true
+        });
+        let edErr = '';
+        edProc.stderr.on('data', (d) => { edErr += d.toString(); });
+        edProc.on('close', (edCode) => {
+          if (fs.existsSync(edCfgPath)) {
+            try { fs.unlinkSync(edCfgPath); } catch {}
+          }
+          if (edCode === 0 && fs.existsSync(tmpEdOut)) {
+            try { fs.renameSync(tmpEdOut, outputPath); } catch {}
+          } else {
+            console.warn('Cảnh báo editorial overlay:', edErr);
+          }
+
+          const hasThumb = fs.existsSync(thumbPath);
+          let meta = {};
+          try {
+            meta = JSON.parse(stdoutData.trim().split('\n').pop() || '{}');
+          } catch {}
+          resolve({
+            success: true,
+            filename: outputName,
+            videoUrl: `/uploads/${outputName}`,
+            thumbnailUrl: hasThumb ? `/uploads/${thumbName}` : null,
+            duration: meta.totalDuration || 0,
+            voiceDuration: meta.voiceDuration || 0,
+            subtitlesCount: meta.subtitlesCount || 0,
+            size: fs.statSync(outputPath).size
+          });
+        });
+        return;
+      }
+
       const hasThumb = fs.existsSync(thumbPath);
 
       let meta = {};
