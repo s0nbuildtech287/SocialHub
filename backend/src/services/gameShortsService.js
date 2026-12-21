@@ -16,7 +16,9 @@ const uploadsDir = path.join(__dirname, '../../uploads');
 const hookHelperScript = path.join(__dirname, 'game_hook_helper.py');
 const socialHubRoot = path.join(__dirname, '../../..');
 const onisBankaiRoot = path.join(socialHubRoot, 'onisbankai');
+const kaizoRespawnRoot = path.join(socialHubRoot, 'kaizorespawn');
 const defaultAvatarPath = 'C:\\Users\\XUAN SON\\Downloads\\Onis Bankai\\assets\\characters\\09_smirk.png';
+const kaizoAvatarPath = path.join(kaizoRespawnRoot, '5-26-9-24-8-36-19m.jpg');
 
 function formatTimestampFolder(d = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
@@ -40,8 +42,12 @@ export async function generateGameShortsPackage({
   title = '',
   gameName = 'GTA',
   durationSec = 28,
-  userNote = ''
+  userNote = '',
+  channelPreset = 'onis_bankai'
 } = {}) {
+  const isKaizo = channelPreset === 'kaizo_respawn';
+  const brandHandle = isKaizo ? '@KaizoRespawn' : '@OnisBankai';
+  const brandTag = isKaizo ? 'Kaizo Respawn' : 'Onis Bankai';
   const cleanGame = String(gameName || 'Game').trim();
   const cleanTitle = String(title || userNote || `Khoảnh khắc hài trong ${cleanGame}`).trim();
   const targetSec = Math.max(15, Math.min(55, Number(durationSec) || 28));
@@ -49,7 +55,7 @@ export async function generateGameShortsPackage({
   let fullScript = '';
   let ytTitle = '';
   let ytDescription = '';
-  let ytTags = `Onis Bankai, Shorts, YouTube Shorts, ${cleanGame}, gaming shorts, lỗi game hài hước, game vật lý, viral shorts`;
+  let ytTags = `${brandTag}, Shorts, YouTube Shorts, ${cleanGame}, gaming shorts, lỗi game hài hước, game vật lý, viral shorts`;
 
   try {
     const aiRes = await generateShortsCommentaryScript({
@@ -89,7 +95,7 @@ export async function generateGameShortsPackage({
     ytTitle = `Game gì mà ${hookLine2Red.toLowerCase()} ngay trên màn hình?! 🤣🎮 (${cleanGame}) #Shorts`;
   }
   if (!ytDescription) {
-    ytDescription = `${fullScript.split('\n')[0]}\n\n👉 Bạn đã từng gặp tình huống nào hài hơn trong ${cleanGame} chưa? Bình luận bên dưới nhé!\n🔔 Đăng ký @OnisBankai để xem thêm nhiều pha tấu hài & game vật lý cực cuốn.\n\n#OnisBankai #Shorts #${cleanGame.replace(/\s+/g, '')} #GamingShorts #GameHaiHuoc`;
+    ytDescription = `${fullScript.split('\n')[0]}\n\n👉 Bạn đã từng gặp tình huống nào hài hơn trong ${cleanGame} chưa? Bình luận bên dưới nhé!\n🔔 Đăng ký ${brandHandle} để xem thêm nhiều pha tấu hài & game vật lý cực cuốn.\n\n#${brandTag.replace(/\s+/g, '')} #Shorts #${cleanGame.replace(/\s+/g, '')} #GamingShorts #GameHaiHuoc`;
   }
 
   return {
@@ -114,8 +120,9 @@ export async function generateGameShortsPackage({
  */
 export async function renderGameShortsStudio(opts = {}) {
   const {
+    channelPreset = 'onis_bankai',
     gameName = 'GTA',
-    brandName = 'ONIS BANKAI',
+    brandName = channelPreset === 'kaizo_respawn' ? 'KAIZO RESPAWN' : 'ONIS BANKAI',
     hookLine1 = 'Game gì mà',
     hookLine2Red = 'GẶP PHA KHÓ ĐỠ',
     hookLine3 = 'ngay trên màn hình?!',
@@ -147,7 +154,7 @@ export async function renderGameShortsStudio(opts = {}) {
     originalAudioVolume: reupOpts.originalAudioVolume ?? reupOpts.originalAudioVol ?? 0.25,
     subtitlePosition: reupOpts.subtitlePosition || 'bottom',
     videoSpeed: reupOpts.videoSpeed || 1.0,
-    brandWatermark: reupOpts.brandWatermark ?? '@OnisBankai',
+    brandWatermark: reupOpts.brandWatermark ?? (channelPreset === 'kaizo_respawn' ? '@KaizoRespawn' : '@OnisBankai'),
     editorialCards: false
   });
 
@@ -166,10 +173,13 @@ export async function renderGameShortsStudio(opts = {}) {
       outputPath: finalVideoPath,
       thumbPath: finalThumbPath,
       ffmpegPath,
+      channelPreset,
       brandName,
       gameName,
       hudTitle: hudTitle || `Khoảnh khắc cực cuốn trong ${gameName}`,
-      avatarPath: fs.existsSync(defaultAvatarPath) ? defaultAvatarPath : '',
+      avatarPath: channelPreset === 'kaizo_respawn'
+        ? (fs.existsSync(kaizoAvatarPath) ? kaizoAvatarPath : '')
+        : (fs.existsSync(defaultAvatarPath) ? defaultAvatarPath : ''),
       hookLine1,
       hookLine2Red,
       hookLine3,
@@ -194,13 +204,16 @@ export async function renderGameShortsStudio(opts = {}) {
     } catch {}
   }
 
-  // Step 3: Save organized copy + THONG_TIN_DANG_BAI.md into SocialHub/onisbankai/<YYYY-MM-DD_HH-MM>/
+  // Step 3: Save organized copy + THONG_TIN_DANG_BAI.md into channel folder
+  const isKaizo = channelPreset === 'kaizo_respawn';
+  const targetRoot = isKaizo ? kaizoRespawnRoot : onisBankaiRoot;
+  const filePrefix = isKaizo ? 'kaizo_respawn' : 'onis_bankai';
   const folderName = formatTimestampFolder();
-  const outDir = path.join(onisBankaiRoot, folderName);
+  const outDir = path.join(targetRoot, folderName);
   fs.mkdirSync(outDir, { recursive: true });
   const slug = slugify(`${gameName}_${hookLine2Red}`);
-  const archiveMp4 = path.join(outDir, `onis_bankai_${slug}.mp4`);
-  const archiveThumb = path.join(outDir, `onis_bankai_${slug}_thumb.jpg`);
+  const archiveMp4 = path.join(outDir, `${filePrefix}_${slug}.mp4`);
+  const archiveThumb = path.join(outDir, `${filePrefix}_${slug}_thumb.jpg`);
   fs.copyFileSync(finalVideoPath, archiveMp4);
   fs.copyFileSync(finalThumbPath, archiveThumb);
 

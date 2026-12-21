@@ -10,14 +10,14 @@ from playwright.sync_api import sync_playwright
 W, H = 1080, 1920
 
 
-def get_avatar_data_uri(avatar_path):
+def get_avatar_data_uri(avatar_path, full_circle=False):
     if not avatar_path or not os.path.exists(avatar_path):
         return ""
     im = cv2.imread(avatar_path, cv2.IMREAD_UNCHANGED)
     if im is None:
         return ""
     h, w = im.shape[:2]
-    crop = im[0:int(h * 0.56), int(w * 0.12):int(w * 0.88)]
+    crop = im if full_circle else im[0:int(h * 0.56), int(w * 0.12):int(w * 0.88)]
     ok, buf = cv2.imencode(".png", crop)
     if not ok:
         return ""
@@ -58,12 +58,182 @@ def extract_thumb_top_bg(video_path, tmp_bg_jpg, thumb_time=None):
 
 
 def render_html_assets(cfg, avatar_uri, thumb_bg_uri, overlay_png, out_thumb):
-    brand = html.escape(str(cfg.get("brandName", "ONIS BANKAI")).upper())
+    is_kaizo = cfg.get("channelPreset") == "kaizo_respawn"
+    brand = html.escape(str(cfg.get("brandName", "KAIZO RESPAWN" if is_kaizo else "ONIS BANKAI")).upper())
     game = html.escape(str(cfg.get("gameName", "GAME")).upper())
     hud_title = html.escape(str(cfg.get("hudTitle") or cfg.get("hookLine2Red") or "Khoảnh khắc khó đỡ trong game"))
     l1 = html.escape(str(cfg.get("hookLine1", "Game gì mà")))
     l2 = html.escape(str(cfg.get("hookLine2Red", "PHA XỬ LÝ KHÓ ĐỠ")).upper())
     l3 = html.escape(str(cfg.get("hookLine3", "ngay trên màn hình?!")))
+
+    if is_kaizo:
+        bars_html = f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@600;700;800;900&family=Orbitron:wght@800;900&display=swap');
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  html, body {{
+    width: 1080px; height: 1920px; background: transparent; overflow: hidden;
+    font-family: 'Be Vietnam Pro', sans-serif;
+  }}
+  .top-hud {{
+    position: absolute; top: 0; left: 0; width: 1080px; height: 380px;
+    background:
+      radial-gradient(circle at 15% 40%, rgba(250, 204, 21, 0.16), transparent 55%),
+      linear-gradient(180deg, #0b1a1a 0%, #153230 100%);
+    border-bottom: 4px solid #facc15;
+    display: flex; align-items: flex-end; justify-content: space-between;
+    padding: 0 46px 34px 46px;
+  }}
+  .brand-left {{ display: flex; align-items: center; gap: 22px; }}
+  .avatar {{
+    width: 98px; height: 98px; border-radius: 50%;
+    border: 3px solid #facc15;
+    box-shadow: 0 0 24px rgba(250, 204, 21, 0.35);
+    object-fit: cover;
+  }}
+  .brand-meta {{ display: flex; flex-direction: column; gap: 6px; }}
+  .brand-name {{
+    font-family: 'Orbitron', 'Be Vietnam Pro', sans-serif;
+    font-size: 42px; font-weight: 900; color: #ffffff; letter-spacing: 0.04em;
+  }}
+  .brand-name span {{ color: #facc15; }}
+  .brand-sub {{ font-size: 20px; font-weight: 700; color: #9ac4bd; letter-spacing: 0.14em; }}
+  .game-tag {{
+    padding: 14px 28px;
+    background: linear-gradient(135deg, #facc15 0%, #eab308 100%);
+    color: #0b1a1a; font-size: 24px; font-weight: 900; letter-spacing: 0.08em;
+    clip-path: polygon(14px 0%, 100% 0%, calc(100% - 14px) 100%, 0% 100%);
+    box-shadow: 0 8px 24px rgba(250, 204, 21, 0.30);
+  }}
+  .bottom-hud {{
+    position: absolute; bottom: 0; left: 0; width: 1080px; height: 460px;
+    background:
+      radial-gradient(circle at 85% 80%, rgba(154, 196, 189, 0.16), transparent 55%),
+      linear-gradient(180deg, #153230 0%, #0b1a1a 100%);
+    border-top: 4px solid #facc15;
+    padding: 44px 48px 56px 48px;
+    display: flex; flex-direction: column; justify-content: flex-start; gap: 22px;
+  }}
+  .hud-box {{
+    border-left: 6px solid #facc15;
+    background: rgba(11, 26, 26, 0.85);
+    border-top: 1px solid rgba(250, 204, 21, 0.25);
+    border-right: 1px solid rgba(154, 196, 189, 0.25);
+    border-bottom: 1px solid rgba(250, 204, 21, 0.25);
+    padding: 24px 30px;
+    border-radius: 0 14px 14px 0;
+  }}
+  .hud-kicker {{ font-size: 21px; font-weight: 800; color: #9ac4bd; letter-spacing: 0.12em; margin-bottom: 10px; }}
+  .hud-title {{ font-size: 36px; font-weight: 900; color: #f8fafc; line-height: 1.28; }}
+  .hud-footer {{ display: flex; justify-content: space-between; align-items: center; font-size: 21px; font-weight: 700; color: #7da8a1; letter-spacing: 0.08em; }}
+  .hud-footer b {{ color: #facc15; }}
+</style>
+</head>
+<body>
+  <div class="top-hud">
+    <div class="brand-left">
+      <img class="avatar" src="{avatar_uri}" />
+      <div class="brand-meta">
+        <div class="brand-name">KAIZO <span>RESPAWN</span></div>
+        <div class="brand-sub">GAME PHYSICS &bull; SHORTS</div>
+      </div>
+    </div>
+    <div class="game-tag">GAME: {game}</div>
+  </div>
+  <div class="bottom-hud">
+    <div class="hud-box">
+      <div class="hud-kicker">TRONG GAME {game} &bull; PHA KHÓ ĐỠ</div>
+      <div class="hud-title">{hud_title}</div>
+    </div>
+    <div class="hud-footer">
+      <span>TÌNH HUỐNG TRONG GAME {game}</span>
+      <b>@KAIZORESPAWN</b>
+    </div>
+  </div>
+</body>
+</html>"""
+
+        thumb_html = f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@600;700;800;900&display=swap');
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  html, body {{ width: 1080px; height: 1920px; background: #0b1a1a; overflow: hidden; font-family: 'Be Vietnam Pro', sans-serif; }}
+  .photo-wrap {{ position: absolute; top: 0; left: 0; width: 1080px; height: 980px; overflow: hidden; }}
+  .photo-wrap img {{ width: 100%; height: 100%; object-fit: cover; }}
+  .photo-fade {{ position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11,26,26,0.4) 0%, rgba(11,26,26,0) 24%, rgba(11,26,26,0) 70%, rgba(11,26,26,0.95) 100%); }}
+  .hud-bracket {{ position: absolute; top: 32px; left: 32px; right: 32px; bottom: 32px; border: 2px solid rgba(250, 204, 21, 0.40); pointer-events: none; }}
+  .game-pill {{
+    position: absolute; top: 52px; left: 52px; padding: 12px 28px;
+    background: rgba(11, 26, 26, 0.92); border-left: 5px solid #facc15;
+    color: #facc15; font-size: 26px; font-weight: 900; letter-spacing: 0.1em;
+    clip-path: polygon(0% 0%, 100% 0%, calc(100% - 14px) 100%, 0% 100%);
+  }}
+  .bottom-card {{
+    position: absolute; top: 980px; left: 0; width: 1080px; height: 940px;
+    background: radial-gradient(circle at 80% 18%, rgba(154, 196, 189, 0.22), transparent 55%), linear-gradient(180deg, #153230 0%, #091515 100%);
+    border-top: 6px solid #facc15; padding: 54px 56px 52px 56px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }}
+  .zr-pill {{
+    display: inline-flex; align-items: center; align-self: flex-start;
+    padding: 10px 26px; border-radius: 8px;
+    background: rgba(154, 196, 189, 0.16); border: 1.5px solid rgba(154, 196, 189, 0.55);
+    color: #b8ded7; font-size: 24px; font-weight: 900; letter-spacing: 0.1em;
+  }}
+  .headline {{ margin-top: 16px; display: flex; flex-direction: column; gap: 18px; }}
+  .l1 {{ font-size: 62px; font-weight: 900; color: #ffffff; line-height: 1.15; }}
+  .l2-wrap {{
+    display: inline-block; align-self: flex-start; padding: 14px 34px;
+    background: linear-gradient(135deg, #facc15 0%, #eab308 100%);
+    clip-path: polygon(16px 0%, 100% 0%, calc(100% - 16px) 100%, 0% 100%);
+    box-shadow: 0 12px 32px rgba(250, 204, 21, 0.35);
+  }}
+  .l2 {{ font-size: 68px; font-weight: 900; color: #0b1a1a; line-height: 1.08; }}
+  .l3 {{ font-size: 56px; font-weight: 800; color: #e2f0ed; line-height: 1.2; }}
+  .footer-row {{ border-top: 2px solid rgba(154, 196, 189, 0.20); padding-top: 24px; display: flex; justify-content: space-between; align-items: center; font-size: 24px; font-weight: 700; }}
+  .footer-left {{ color: #9ac4bd; }}
+  .footer-right {{ color: #facc15; font-weight: 900; }}
+</style>
+</head>
+<body>
+  <div class="photo-wrap">
+    <img src="{thumb_bg_uri}" />
+    <div class="photo-fade"></div>
+    <div class="hud-bracket"></div>
+    <div class="game-pill">GAME: {game} &bull; PHA KHÓ ĐỠ</div>
+  </div>
+  <div class="bottom-card">
+    <div>
+      <div class="zr-pill">{brand}</div>
+      <div class="headline">
+        <div class="l1">{l1}</div>
+        <div class="l2-wrap"><div class="l2">{l2}</div></div>
+        <div class="l3">{l3}</div>
+      </div>
+    </div>
+    <div class="footer-row">
+      <div class="footer-left">Game Physics &bull; Pha Khó Đỡ</div>
+      <div class="footer-right">@KaizoRespawn</div>
+    </div>
+  </div>
+</body>
+</html>"""
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1080, "height": 1920}, device_scale_factor=1)
+            page.set_content(bars_html, wait_until="networkidle")
+            page.screenshot(path=overlay_png, omit_background=True)
+            page.set_content(thumb_html, wait_until="networkidle")
+            page.screenshot(path=out_thumb, type="jpeg", quality=94)
+            browser.close()
+        return
 
     bars_html = f"""<!DOCTYPE html>
 <html>
@@ -425,15 +595,18 @@ def main():
     tmp_bg_jpg = out_mp4 + ".thumb_bg.jpg"
 
     try:
-        avatar_uri = get_avatar_data_uri(avatar_path)
+        is_kaizo = cfg.get("channelPreset") == "kaizo_respawn"
+        avatar_uri = get_avatar_data_uri(avatar_path, full_circle=is_kaizo)
         thumb_bg_uri = extract_thumb_top_bg(base_mp4, tmp_bg_jpg, thumb_time=thumb_time)
         render_html_assets(cfg, avatar_uri, thumb_bg_uri, overlay_png, out_thumb)
 
+        pad_y = 380 if is_kaizo else 420
+        pad_color = "#0b1a1a" if is_kaizo else "#0b0c10"
         flt = (
             "[0:v]crop=1080:636:0:650,"
             "scale=-1:1080:flags=lanczos,"
             "crop=1080:1080:(iw-1080)/2:0,"
-            "pad=1080:1920:0:420:color=#0b0c10[mid];"
+            f"pad=1080:1920:0:{pad_y}:color={pad_color}[mid];"
             "[mid][1:v]overlay=0:0[vout]"
         )
         res = subprocess.run([

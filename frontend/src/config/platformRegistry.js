@@ -147,10 +147,19 @@ export const PLATFORM_REGISTRY = {
           id: 'youtube-game-studio',
           label: 'Xưởng Game Shorts',
           icon: 'Gamepad2',
-          badge: 'ONIS',
+          badge: null,
           status: 'active',
           platform: 'youtube',
-          description: 'Săn clip game 1 cảnh, tự sinh thoại & nhắc tên game, gắn Hook Card ONIS BANKAI phía dưới và xuất Thumbnail 1080x1920 + file MD.'
+          description: 'Săn clip game 1 cảnh, tự sinh thoại & nhắc tên game, hỗ trợ 2 kênh Onis Bankai & Kaizo Respawn và xuất Thumbnail 1080x1920 + file MD.'
+        },
+        {
+          id: 'youtube-space-studio',
+          label: 'Xưởng Vũ Trụ Tối Giản',
+          icon: 'Orbit',
+          badge: 'Mới',
+          status: 'active',
+          platform: 'youtube',
+          description: 'Tạo video Shorts đồ họa Telemetry HUD + hành tinh 3D / ảnh minh họa + giọng Hải Đăng vào thẳng SocialHub/vutrutoigian/.'
         },
         {
           id: 'youtube-long-film-studio',

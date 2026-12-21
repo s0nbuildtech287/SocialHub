@@ -16,6 +16,7 @@ import YouTubeChannelHubTab from './components/youtube/YouTubeChannelHubTab';
 import ShortsRadarTab from './components/youtube/ShortsRadarTab';
 import ReupShortsStudioTab from './components/youtube/ReupShortsStudioTab';
 import GameShortsStudioTab from './components/youtube/GameShortsStudioTab';
+import SpaceShortsStudioTab from './components/youtube/SpaceShortsStudioTab';
 import SocialNotepadTab from './components/notes/SocialNotepadTab';
 import PlaceholderPage from './components/common/PlaceholderPage';
 import LandingPage from './components/landing/LandingPage';
@@ -253,6 +254,9 @@ function SocialHubApp() {
       {/* 5.3.3 YouTube: Xưởng Game Shorts (ONIS BANKAI) */}
       {currentRoute === 'youtube-game-studio' && (
         <GameShortsStudioTab />
+      )}
+      {currentRoute === 'youtube-space-studio' && (
+        <SpaceShortsStudioTab />
       )}
 
       {/* 5.3.2 YouTube: Sổ Tay Ghi Chú Cá Nhân Tự Do */}

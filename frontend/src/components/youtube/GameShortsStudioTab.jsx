@@ -61,6 +61,7 @@ export default function GameShortsStudioTab() {
   const [durationSec, setDurationSec] = useState(30);
 
   // Creative & branding state
+  const [channelPreset, setChannelPreset] = useState('onis_bankai');
   const [gameName, setGameName] = useState('GTA');
   const [brandName, setBrandName] = useState('ONIS BANKAI');
   const [userNote, setUserNote] = useState('');
@@ -139,7 +140,8 @@ export default function GameShortsStudioTab() {
         title: clipTitle || `${gameName} viral moment`,
         gameName,
         durationSec: Number(durationSec) || 30,
-        userNote
+        userNote,
+        channelPreset
       });
       if (data?.hookLine1) setHookLine1(data.hookLine1);
       if (data?.hookLine2Red) setHookLine2Red(data.hookLine2Red);
@@ -178,8 +180,9 @@ export default function GameShortsStudioTab() {
         formData.append('videoUrl', videoUrl.trim());
       }
       formData.append('scriptText', scriptText);
+      formData.append('channelPreset', channelPreset);
       formData.append('gameName', gameName.trim() || 'Game');
-      formData.append('brandName', brandName.trim() || 'ONIS BANKAI');
+      formData.append('brandName', brandName.trim() || (channelPreset === 'kaizo_respawn' ? 'KAIZO RESPAWN' : 'ONIS BANKAI'));
       formData.append('hookLine1', hookLine1);
       formData.append('hookLine2Red', hookLine2Red);
       formData.append('hookLine3', hookLine3);
@@ -215,18 +218,45 @@ export default function GameShortsStudioTab() {
             <Gamepad2 className="w-6 h-6" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                 Xưởng Game Shorts
               </h1>
-              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/30">
-                ONIS BANKAI
-              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setChannelPreset('onis_bankai');
+                  setBrandName('ONIS BANKAI');
+                  setYtTags(`Onis Bankai, Shorts, YouTube Shorts, ${gameName}, gaming shorts`);
+                }}
+                className={`text-[11px] font-bold px-2.5 py-1 rounded-full border transition cursor-pointer ${
+                  channelPreset === 'onis_bankai'
+                    ? 'bg-rose-500 text-white border-rose-500 shadow-sm'
+                    : 'bg-rose-500/10 text-rose-600 dark:text-rose-300 border-rose-500/30 hover:bg-rose-500/20'
+                }`}
+              >
+                ONIS BANKAI (Đỏ - Đen)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setChannelPreset('kaizo_respawn');
+                  setBrandName('KAIZO RESPAWN');
+                  setYtTags(`Kaizo Respawn, Shorts, YouTube Shorts, ${gameName}, gaming shorts`);
+                }}
+                className={`text-[11px] font-bold px-2.5 py-1 rounded-full border transition cursor-pointer ${
+                  channelPreset === 'kaizo_respawn'
+                    ? 'bg-amber-400 text-slate-950 border-amber-400 shadow-sm'
+                    : 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/40 hover:bg-teal-500/25'
+                }`}
+              >
+                KAIZO RESPAWN (Ngọc - Vàng)
+              </button>
             </div>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
               1 clip gốc cắt 1:1 giữa • 2 thẻ PNG HTML/CSS trên &amp; dưới • Thumbnail 1 thẻ câu hỏi tò mò vào{' '}
               <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs">
-                SocialHub/onisbankai/
+                {channelPreset === 'kaizo_respawn' ? 'SocialHub/kaizorespawn/' : 'SocialHub/onisbankai/'}
               </code>
             </p>
           </div>

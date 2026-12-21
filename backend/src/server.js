@@ -17,6 +17,7 @@ import { scrapePagePosts } from './services/facebookSpyService.js';
 import { renderComicToShortsVideo } from './services/videoGeneratorService.js';
 import { renderReupShortsVideo, VIENEU_PRESET_VOICES, previewVieneuVoice } from './services/reupVideoService.js';
 import { generateGameShortsPackage, renderGameShortsStudio } from './services/gameShortsService.js';
+import { generateSpaceShortsPackage, renderSpaceShortsStudio } from './services/spaceShortsService.js';
 import { getYoutubeAuthUrl, handleYoutubeCallback, uploadYoutubeShorts, getYoutubeChannelData } from './services/youtubeService.js';
 import {
   REDDIT_CATEGORIES,
@@ -944,6 +945,63 @@ app.post(
   }
 );
 
+// 5e. Xưởng Vũ Trụ Tối Giản: Sinh kịch bản Telemetry HUD & Render Video + Thumbnail
+app.post('/api/youtube/generate-space-shorts-script', async (req, res) => {
+  try {
+    const result = await generateSpaceShortsPackage(req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/youtube/render-space-shorts', upload.any(), async (req, res) => {
+  const uploadedFiles = req.files || [];
+  try {
+    const b = req.body || {};
+    let scenes = [];
+    try {
+      scenes = typeof b.scenes === 'string' ? JSON.parse(b.scenes) : (b.scenes || []);
+    } catch {
+      scenes = [];
+    }
+    // Map uploaded scene images (fieldname: scene_image_0, scene_image_1, ...)
+    const fileMap = {};
+    for (const f of uploadedFiles) {
+      fileMap[f.fieldname] = f.path;
+    }
+    scenes = scenes.map((sc, idx) => ({
+      ...sc,
+      imagePath: fileMap[`scene_image_${idx}`] || sc.imagePath || ''
+    }));
+
+    const result = await renderSpaceShortsStudio({
+      topic: b.topic,
+      epTag: b.epTag,
+      thumbHook1: b.thumbHook1,
+      thumbHighlight: b.thumbHighlight,
+      thumbHook3: b.thumbHook3,
+      scenes,
+      ttsVoice: b.ttsVoice,
+      ttsSpeed: b.ttsSpeed !== undefined ? Number(b.ttsSpeed) : 1.05,
+      bgmPreset: b.bgmPreset,
+      ytTitle: b.ytTitle,
+      ytDescription: b.ytDescription,
+      ytTags: b.ytTags
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('Lỗi render Space Shorts Studio:', err.message);
+    res.status(500).json({ error: err.message });
+  } finally {
+    for (const f of uploadedFiles) {
+      if (f?.path && fs.existsSync(f.path)) {
+        try { fs.unlinkSync(f.path); } catch {}
+      }
+    }
+  }
+});
+
 // 5c. Xưởng Game Shorts (ONIS BANKAI): Sinh Hook Card + Kịch bản + Metadata chuẩn game
 app.post('/api/youtube/game-script', async (req, res) => {
   try {
@@ -983,6 +1041,7 @@ app.post(
         originalAudioVol: b.originalAudioVol !== undefined ? Number(b.originalAudioVol) : undefined,
         subtitleStyle: b.subtitleStyle,
         brandWatermark: b.brandWatermark,
+        channelPreset: b.channelPreset,
         gameName: b.gameName,
         brandName: b.brandName,
         hookLine1: b.hookLine1,
@@ -1012,6 +1071,63 @@ app.post(
     }
   }
 );
+
+// 5e. Xưởng Vũ Trụ Tối Giản: Sinh kịch bản Telemetry HUD & Render Video + Thumbnail
+app.post('/api/youtube/generate-space-shorts-script', async (req, res) => {
+  try {
+    const result = await generateSpaceShortsPackage(req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/youtube/render-space-shorts', upload.any(), async (req, res) => {
+  const uploadedFiles = req.files || [];
+  try {
+    const b = req.body || {};
+    let scenes = [];
+    try {
+      scenes = typeof b.scenes === 'string' ? JSON.parse(b.scenes) : (b.scenes || []);
+    } catch {
+      scenes = [];
+    }
+    // Map uploaded scene images (fieldname: scene_image_0, scene_image_1, ...)
+    const fileMap = {};
+    for (const f of uploadedFiles) {
+      fileMap[f.fieldname] = f.path;
+    }
+    scenes = scenes.map((sc, idx) => ({
+      ...sc,
+      imagePath: fileMap[`scene_image_${idx}`] || sc.imagePath || ''
+    }));
+
+    const result = await renderSpaceShortsStudio({
+      topic: b.topic,
+      epTag: b.epTag,
+      thumbHook1: b.thumbHook1,
+      thumbHighlight: b.thumbHighlight,
+      thumbHook3: b.thumbHook3,
+      scenes,
+      ttsVoice: b.ttsVoice,
+      ttsSpeed: b.ttsSpeed !== undefined ? Number(b.ttsSpeed) : 1.05,
+      bgmPreset: b.bgmPreset,
+      ytTitle: b.ytTitle,
+      ytDescription: b.ytDescription,
+      ytTags: b.ytTags
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('Lỗi render Space Shorts Studio:', err.message);
+    res.status(500).json({ error: err.message });
+  } finally {
+    for (const f of uploadedFiles) {
+      if (f?.path && fs.existsSync(f.path)) {
+        try { fs.unlinkSync(f.path); } catch {}
+      }
+    }
+  }
+});
 
 // 6. Đăng bài lên kênh đang chọn (hoặc kênh chỉ định) - Tự động nhận diện Post thường hoặc Reel
 app.post('/api/posts/publish', upload.any(), async (req, res) => {
