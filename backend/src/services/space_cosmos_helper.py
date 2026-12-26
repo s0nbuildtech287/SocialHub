@@ -88,7 +88,27 @@ let earthGroup = new THREE.Group();
 earthGroup.rotation.z = THREE.MathUtils.degToRad(23.4);
 scene.add(earthGroup);
 
-let earthMesh, cloudMesh, moonMesh;
+let earthMesh, cloudMesh, moonMesh, ringMesh;
+
+function createRingTexture() {{
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 16;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 512, 0);
+  grad.addColorStop(0.00, 'rgba(220,235,255,0.00)');
+  grad.addColorStop(0.08, 'rgba(210,230,250,0.45)');
+  grad.addColorStop(0.22, 'rgba(245,235,215,0.82)');
+  grad.addColorStop(0.38, 'rgba(190,220,248,0.65)');
+  grad.addColorStop(0.46, 'rgba(120,150,180,0.12)');
+  grad.addColorStop(0.52, 'rgba(245,240,225,0.88)');
+  grad.addColorStop(0.74, 'rgba(200,225,250,0.72)');
+  grad.addColorStop(0.88, 'rgba(180,210,240,0.35)');
+  grad.addColorStop(1.00, 'rgba(180,210,240,0.00)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 512, 16);
+  const t = new THREE.CanvasTexture(c);
+  return t;
+}}
 
 window.init3D = async function() {{
   const loadT = (u) => new Promise((res) => loader.load(u, res));
@@ -149,11 +169,38 @@ window.init3D = async function() {{
   const atmosMesh = new THREE.Mesh(new THREE.SphereGeometry(1.56, 64, 64), atmosMat);
   earthGroup.add(atmosMesh);
 
+  // Saturn-like icy ring geometry around Earth's equator
+  const rGeo = new THREE.RingGeometry(1.78, 2.95, 128);
+  const pos = rGeo.attributes.position;
+  const uv = rGeo.attributes.uv;
+  const v3 = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {{
+    v3.fromBufferAttribute(pos, i);
+    const rad = v3.length();
+    const t = (rad - 1.78) / (2.95 - 1.78);
+    uv.setXY(i, Math.max(0, Math.min(1, t)), 0.5);
+  }}
+  ringMesh = new THREE.Mesh(rGeo, new THREE.MeshBasicMaterial({{
+    map: createRingTexture(),
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false
+  }}));
+  ringMesh.rotation.x = Math.PI / 2;
+  ringMesh.visible = false;
+  earthGroup.add(ringMesh);
+
   moonMesh = new THREE.Mesh(
     new THREE.SphereGeometry(0.36, 48, 48),
     new THREE.MeshStandardMaterial({{ map: mTex, roughness: 0.92 }})
   );
   scene.add(moonMesh);
+
+  // Warm-up WebGL shaders & textures so frame 0 (t=0) is never black
+  renderer.render(scene, camera);
+  renderer.getContext().finish();
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   return true;
 }};
 
@@ -179,6 +226,8 @@ window.renderCosmosFrame = function(t, st) {{
   if (!customImg) {{
     earthGroup.visible = true;
     moonMesh.visible = (mode === 'earth_moon');
+    ringMesh.visible = (mode === 'earth_rings');
+    earthGroup.rotation.x = (mode === 'earth_rings') ? 0.34 : 0.0;
 
     if (mode === 'earth_stop') {{
       // Spin fast at start, then slam to a halt at u >= 0.45!
@@ -186,6 +235,18 @@ window.renderCosmosFrame = function(t, st) {{
       earthMesh.rotation.y = spinPhase;
       cloudMesh.rotation.y = spinPhase * 1.15;
       camera.position.z = 6.7 - u * 0.4;
+    }} else if (mode === 'earth_reverse') {{
+      // Hypothetical reverse rotation: the planet keeps spinning, but direction flips.
+      const reversePhase = -t * 0.42;
+      earthMesh.rotation.y = reversePhase;
+      cloudMesh.rotation.y = reversePhase * 1.15;
+      earthGroup.rotation.z = Math.sin(u * Math.PI) * 0.08;
+      camera.position.z = 7.0 - Math.sin(u * Math.PI) * 0.3;
+    }} else if (mode === 'earth_rings') {{
+      earthMesh.rotation.y = t * 0.45;
+      cloudMesh.rotation.y = t * 0.54;
+      ringMesh.rotation.z = t * 0.12;
+      camera.position.z = 8.4 - Math.sin(u * Math.PI) * 0.45;
     }} else {{
       earthMesh.rotation.y = t * 0.42;
       cloudMesh.rotation.y = t * 0.50;
@@ -201,20 +262,34 @@ window.renderCosmosFrame = function(t, st) {{
   }} else {{
     ctx.fillStyle = '#02040a';
     ctx.fillRect(0, 0, W, H);
+    const topY = 360, boxH = 1120;
     ctx.save();
     const z = 1.0 + u * 0.08;
-    const base = Math.max(960 / customImg.width, 960 / customImg.height);
+    const base = Math.max(W / customImg.width, boxH / customImg.height);
     const dw = customImg.width * base * z;
     const dh = customImg.height * base * z;
     ctx.beginPath();
-    ctx.roundRect(60, 410, 960, 960, 32);
+    ctx.rect(0, topY, W, boxH);
     ctx.clip();
-    ctx.drawImage(customImg, 540 - dw / 2, 890 - dh / 2, dw, dh);
+    ctx.drawImage(customImg, W / 2 - dw / 2, topY + boxH / 2 - dh / 2, dw, dh);
+    // Soft top & bottom fade into space background (flush left/right)
+    const gTop = ctx.createLinearGradient(0, topY, 0, topY + 90);
+    gTop.addColorStop(0, '#02040a');
+    gTop.addColorStop(1, 'rgba(2,4,10,0)');
+    ctx.fillStyle = gTop;
+    ctx.fillRect(0, topY, W, 90);
+    const gBot = ctx.createLinearGradient(0, topY + boxH - 110, 0, topY + boxH);
+    gBot.addColorStop(0, 'rgba(2,4,10,0)');
+    gBot.addColorStop(1, '#02040a');
+    ctx.fillStyle = gBot;
+    ctx.fillRect(0, topY + boxH - 110, W, 110);
     ctx.restore();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
-    ctx.lineWidth = 3;
+    // Subtle top & bottom horizontal accent lines only (no side borders)
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.40)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(60, 410, 960, 960, 32);
+    ctx.moveTo(0, topY); ctx.lineTo(W, topY);
+    ctx.moveTo(0, topY + boxH); ctx.lineTo(W, topY + boxH);
     ctx.stroke();
   }}
 

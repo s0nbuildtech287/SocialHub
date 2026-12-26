@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { 
   Settings, 
@@ -28,6 +28,47 @@ export default function SettingsTab({ status, onRefreshStatus, onSwitchChannel }
   // Auto scan user token
   const [userToken, setUserToken] = useState('');
   const [scanning, setScanning] = useState(false);
+
+  // Google Drive Sync
+  const [driveStatus, setDriveStatus] = useState(null);
+  const [driveFolderId, setDriveFolderId] = useState('1T2pcMZODd3rpphyG7d5CrTBh8O4vOweV');
+  const [syncingDrive, setSyncingDrive] = useState(false);
+
+  const loadDriveStatus = async () => {
+    try {
+      const res = await axios.get('/api/drive/status');
+      setDriveStatus(res.data);
+      if (res.data.rootFolderId) setDriveFolderId(res.data.rootFolderId);
+    } catch {}
+  };
+
+  useEffect(() => {
+    loadDriveStatus();
+  }, []);
+
+  const handleConnectDrive = async () => {
+    try {
+      const res = await axios.get('/api/drive/auth-url');
+      window.location.href = res.data.authUrl;
+    } catch (err) {
+      setError(err.response?.data?.error || err.message);
+    }
+  };
+
+  const handleSyncDrive = async () => {
+    setSyncingDrive(true);
+    setError('');
+    setMsg('');
+    try {
+      const res = await axios.post('/api/drive/sync', { rootFolderId: driveFolderId.trim() });
+      const { uploaded, skipped, errors } = res.data;
+      setMsg(`✅ Đồng bộ Drive xong: đã tải lên ${uploaded} file mới, bỏ qua ${skipped} file trùng.${errors?.length ? ` (Lỗi ${errors.length} file: ${errors[0]})` : ''}`);
+    } catch (err) {
+      setError(err.response?.data?.error || err.message);
+    } finally {
+      setSyncingDrive(false);
+    }
+  };
 
   // Gemini Key
   const [geminiApiKey, setGeminiApiKey] = useState('');
@@ -319,6 +360,63 @@ export default function SettingsTab({ status, onRefreshStatus, onSwitchChannel }
           </button>
         </div>
       </form>
+
+      {/* SECTION 5: GOOGLE DRIVE SYNC (GIAO VIDEO CHO NHÂN VIÊN) */}
+      <div className="app-card p-6 sm:p-7 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Download className="w-5 h-5 text-sky-500" />
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">Google Drive Đồng Bộ (Giao việc cho nhân viên)</h3>
+          </div>
+          <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+            driveStatus?.connected
+              ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 border border-emerald-500/30'
+              : 'bg-amber-500/15 text-amber-800 dark:text-amber-400 border border-amber-500/30'
+          }`}>
+            {driveStatus?.connected ? `✓ Đã kết nối (${driveStatus?.user?.emailAddress || 'Google Drive'})` : 'Chưa cấp quyền Drive'}
+          </span>
+        </div>
+        <p className="text-xs text-slate-600 dark:text-slate-400">
+          Tự động đẩy toàn bộ video thành phẩm (`.mp4`), thumbnail (`.jpg`) và `THONG_TIN_DANG_BAI.md` của 7 kênh lên đúng thư mục Drive (tự bỏ qua `_work`, `_raw` và file đã có).
+        </p>
+        <div className="flex flex-col sm:flex-row gap-3">
+          <input
+            type="text"
+            value={driveFolderId}
+            onChange={(e) => setDriveFolderId(e.target.value)}
+            placeholder="Google Drive Folder ID..."
+            className="flex-1 bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+          />
+          {!driveStatus?.connected ? (
+            <button
+              type="button"
+              onClick={handleConnectDrive}
+              className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-md"
+            >
+              Kết nối Google Drive
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={handleSyncDrive}
+                disabled={syncingDrive}
+                className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 disabled:opacity-50 shadow-md"
+              >
+                <RefreshCw className={`w-4 h-4 ${syncingDrive ? 'animate-spin' : ''}`} />
+                {syncingDrive ? 'Đang đồng bộ...' : 'Đồng bộ lên Drive'}
+              </button>
+              <button
+                type="button"
+                onClick={handleConnectDrive}
+                className="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs"
+              >
+                Đổi tài khoản
+              </button>
+            </>
+          )}
+        </div>
+      </div>
 
     </div>
   );

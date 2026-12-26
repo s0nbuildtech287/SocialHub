@@ -19,6 +19,7 @@ import { renderReupShortsVideo, VIENEU_PRESET_VOICES, previewVieneuVoice } from 
 import { generateGameShortsPackage, renderGameShortsStudio } from './services/gameShortsService.js';
 import { generateSpaceShortsPackage, renderSpaceShortsStudio } from './services/spaceShortsService.js';
 import { getYoutubeAuthUrl, handleYoutubeCallback, uploadYoutubeShorts, getYoutubeChannelData } from './services/youtubeService.js';
+import { getDriveAuthUrl, handleDriveCallback, getDriveStatus, syncChannelsToDrive } from './services/driveService.js';
 import {
   REDDIT_CATEGORIES,
   getYoutubeWatchlist,
@@ -600,18 +601,51 @@ app.get('/api/auth/youtube/url', (req, res) => {
   }
 });
 
-// 5.8 YouTube: Callback nhận token từ Google
+// 5.8 YouTube & Google Drive: Callback nhận token từ Google
 app.get('/api/auth/youtube/callback', async (req, res) => {
   try {
-    const { code } = req.query;
+    const { code, state } = req.query;
     if (!code) {
       return res.status(400).send('Không tìm thấy Authorization Code từ Google');
+    }
+    if (state === 'drive') {
+      await handleDriveCallback(code);
+      return res.redirect('http://localhost:3000/?drive_connected=true');
     }
     const channel = await handleYoutubeCallback(code);
     res.redirect('http://localhost:3000/?youtube_connected=true');
   } catch (err) {
-    console.error('Lỗi xác thực YouTube:', err.message);
-    res.status(500).send(`Lỗi kết nối kênh YouTube: ${err.message}`);
+    console.error('Lỗi xác thực Google:', err.message);
+    res.status(500).send(`Lỗi kết nối Google: ${err.message}`);
+  }
+});
+
+// 5.8.1 Google Drive: Kiểm tra trạng thái & Lấy URL cấp quyền
+app.get('/api/drive/status', (req, res) => {
+  try {
+    res.json({ success: true, ...getDriveStatus() });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/drive/auth-url', (req, res) => {
+  try {
+    res.json({ authUrl: getDriveAuthUrl() });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 5.8.2 Google Drive: Đồng bộ tất cả thành phẩm 7 kênh lên Drive
+app.post('/api/drive/sync', async (req, res) => {
+  try {
+    const { rootFolderId, channels } = req.body || {};
+    const summary = await syncChannelsToDrive({ rootFolderId, channels });
+    res.json({ success: true, ...summary });
+  } catch (err) {
+    console.error('Lỗi đồng bộ Google Drive:', err.message);
+    res.status(500).json({ error: err.message });
   }
 });
 

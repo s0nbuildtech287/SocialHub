@@ -49,6 +49,7 @@ mautruyennho/
 trithucthucte/
 baotintuc/
 suthuccuocsong/
+toibiet1chut/
 vutrutoigian/
 lichsuvietnam/
 nhanvat2d/
@@ -62,3 +63,4 @@ ideatoday/temp_sync*/
 Thumbs.db
 .vscode/
 .idea/
+backend/src/data/
